@@ -795,7 +795,7 @@ export default Vue.component("gp2-browser", {
             settingsOpen: false,
             suggestActionsAfterUserAction: false,
             /** When false, LE is papers-only (Gene scores + lead); AI summary/KG off. */
-            enableAiSupport: false,
+            enableAiSupport: true,
             refetchAssociationsOnZoom: true,
             canvasActive: false,
             welcomeOpen: true,
@@ -3505,7 +3505,7 @@ export default Vue.component("gp2-browser", {
             this.aiAssistantOpen = false;
             this.literatureEvidenceState =
                 gp2Extras?.literatureEvidenceState || emptyLiteratureEvidenceState();
-            this.enableAiSupport = Boolean(gp2Extras?.enableAiSupport);
+            this.enableAiSupport = gp2Extras?.enableAiSupport !== false;
             this.lastAiSummaryMessage = this.enableAiSupport
                 ? gp2Extras?.aiSummaryMessage || null
                 : null;

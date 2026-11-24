@@ -1,6 +1,14 @@
 <template>
     <div class="gp2-gene-prioritization-table research-data-table-wrapper">
         <template v-if="rows.length">
+            <div
+                v-if="dynamicScoringActive"
+                class="gp2-gene-prioritization-dynamic-bubble"
+                role="status"
+            >
+                Evidence scores calculated from weights
+            </div>
+
             <VariantSifterTableSettings
                 :per-page="Number(perPageNumber)"
                 :columns="tableColumns"
@@ -110,6 +118,19 @@ export default {
             type: Object,
             default: null,
         },
+        /** When true, show the dynamic-weights status bubble. */
+        dynamicScoringActive: {
+            type: Boolean,
+            default: false,
+        },
+        /**
+         * Parent bumps this when dynamic mode/weights change so we re-sort by
+         * Evidence Score descending.
+         */
+        dynamicSortToken: {
+            type: Number,
+            default: 0,
+        },
     },
     data() {
         return {
@@ -200,6 +221,14 @@ export default {
             this.currentPage = 1;
         },
         perPageNumber() {
+            this.currentPage = 1;
+        },
+        dynamicSortToken(token) {
+            if (!token || !this.dynamicScoringActive) {
+                return;
+            }
+            this.sortKey = "Evidence Score";
+            this.sortDirection = "desc";
             this.currentPage = 1;
         },
         tableColumns: {
@@ -298,6 +327,21 @@ export default {
     font-size: 13px;
     font-weight: 600;
     color: var(--cfde-ink, #33363d);
+}
+
+.gp2-gene-prioritization-dynamic-bubble {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 2px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(44, 92, 151, 0.28);
+    background: #eef4fb;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--cfde-blue, #2c5c97);
 }
 
 .gp2-gene-prioritization-table-block {

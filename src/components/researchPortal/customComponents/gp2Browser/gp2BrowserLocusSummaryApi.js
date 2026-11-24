@@ -395,5 +395,8 @@ export function locusSummaryCategoryColor(category) {
     if (key === "low") {
         return "hsl(142, 28%, 78%)";
     }
+    if (key === "none") {
+        return "#c5cad1";
+    }
     return "#e8eaed";
 }

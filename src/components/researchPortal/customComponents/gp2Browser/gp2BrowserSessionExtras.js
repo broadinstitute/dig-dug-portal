@@ -36,10 +36,10 @@ export function buildGp2SessionExtras({
     visibleSectionIds,
     viewingCenterBp,
     viewingRegionWidthBp,
-    enableAiSupport = false,
+    enableAiSupport = true,
 }) {
     return {
-        enableAiSupport: Boolean(enableAiSupport),
+        enableAiSupport: enableAiSupport !== false,
         qtl: {
             rawRows: qtlState?.rawRows || [],
             selectedTypes: qtlState?.selectedTypes || [],
@@ -115,7 +115,8 @@ export function restoreGp2SessionExtras(payload) {
         geneScoresVisibleFields: Array.isArray(geneScores.visibleFields)
             ? geneScores.visibleFields.slice()
             : gp2DefaultGeneScoreVisibleFields(),
-        enableAiSupport: Boolean(gp2.enableAiSupport),
+        // Default on when the field is absent (older session exports).
+        enableAiSupport: gp2.enableAiSupport !== false,
         assistantThreadEntries: Array.isArray(gp2.assistant?.threadEntries)
             ? gp2.assistant.threadEntries
             : [],

@@ -74,13 +74,54 @@
                         {{ genePrioritizationState.error }}
                     </div>
                     <template v-else>
+                        <div class="gp2-gp-tabs" role="tablist" aria-label="Gene prioritization">
+                            <button
+                                type="button"
+                                role="tab"
+                                class="gp2-gp-tab"
+                                :class="{ 'gp2-gp-tab-active': genePrioritizationTab === 'filters' }"
+                                :aria-selected="genePrioritizationTab === 'filters' ? 'true' : 'false'"
+                                @click="genePrioritizationTab = 'filters'"
+                            >
+                                Filters
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                class="gp2-gp-tab"
+                                :class="{
+                                    'gp2-gp-tab-active':
+                                        genePrioritizationTab === 'advanced',
+                                }"
+                                :aria-selected="
+                                    genePrioritizationTab === 'advanced' ? 'true' : 'false'
+                                "
+                                @click="genePrioritizationTab = 'advanced'"
+                            >
+                                Advanced prioritization
+                            </button>
+                        </div>
                         <GP2BrowserGenePrioritizationFilters
-                            :rows="genePrioritizationState.rows"
+                            v-show="genePrioritizationTab === 'filters'"
+                            :rows="genePrioritizationScoredRows"
                             :filters="genePrioritizationFilters"
                             @update:filters="onGenePrioritizationFiltersUpdate"
                         />
+                        <GP2BrowserGenePrioritizationAdvanced
+                            v-show="genePrioritizationTab === 'advanced'"
+                            :dynamic-enabled="genePrioritizationDynamicEnabled"
+                            :weights="genePrioritizationWeights"
+                            :category-thresholds="genePrioritizationCategoryThresholds"
+                            @update:dynamicEnabled="onGenePrioritizationDynamicEnabledUpdate"
+                            @update:weights="onGenePrioritizationWeightsUpdate"
+                            @update:categoryThresholds="
+                                onGenePrioritizationCategoryThresholdsUpdate
+                            "
+                        />
                         <GP2BrowserGenePrioritizationTable
                             :rows="genePrioritizationFilteredRows"
+                            :dynamic-scoring-active="genePrioritizationDynamicEnabled"
+                            :dynamic-sort-token="genePrioritizationDynamicSortToken"
                             :utils="utilsBox"
                             @navigate-region="$emit('navigate-region', $event)"
                         />
@@ -142,13 +183,19 @@
 </template>
 
 <script>
+import GP2BrowserGenePrioritizationAdvanced from "./GP2BrowserGenePrioritizationAdvanced.vue";
 import GP2BrowserGenePrioritizationFilters from "./GP2BrowserGenePrioritizationFilters.vue";
 import GP2BrowserGenePrioritizationTable from "./GP2BrowserGenePrioritizationTable.vue";
 import GP2BrowserLiteratureEvidencePanel from "./GP2BrowserLiteratureEvidencePanel.vue";
 import {
     fetchGp2GenePrioritization,
+    gp2GenePrioritizationApplyWeights,
+    gp2GenePrioritizationDefaultCategoryThresholds,
     gp2GenePrioritizationDefaultFilters,
+    gp2GenePrioritizationDefaultWeights,
     gp2GenePrioritizationFilterRows,
+    gp2GenePrioritizationMaxWeightedScore,
+    gp2GenePrioritizationNormalizeCategoryThresholds,
 } from "./gp2BrowserGenePrioritizationApi.js";
 
 const RESEARCH_PANEL_TITLES = {
@@ -160,6 +207,7 @@ const RESEARCH_PANEL_TITLES = {
 export default {
     name: "GP2BrowserResearchModal",
     components: {
+        GP2BrowserGenePrioritizationAdvanced,
         GP2BrowserGenePrioritizationFilters,
         GP2BrowserGenePrioritizationTable,
         GP2BrowserLiteratureEvidencePanel,
@@ -188,7 +236,7 @@ export default {
         },
         enableAiSupport: {
             type: Boolean,
-            default: false,
+            default: true,
         },
         /** Human-readable locus label for LE download filename/header. */
         regionLabel: {
@@ -205,12 +253,30 @@ export default {
                 rows: [],
             },
             genePrioritizationFilters: gp2GenePrioritizationDefaultFilters(),
+            genePrioritizationTab: "filters",
+            genePrioritizationDynamicEnabled: false,
+            genePrioritizationWeights: gp2GenePrioritizationDefaultWeights(),
+            genePrioritizationCategoryThresholds:
+                gp2GenePrioritizationDefaultCategoryThresholds(),
+            /** Bumps when dynamic mode/weights change so the table re-sorts by Evidence Score. */
+            genePrioritizationDynamicSortToken: 0,
         };
     },
     computed: {
+        genePrioritizationScoredRows() {
+            const rows = this.genePrioritizationState.rows || [];
+            if (!this.genePrioritizationDynamicEnabled) {
+                return rows;
+            }
+            return gp2GenePrioritizationApplyWeights(
+                rows,
+                this.genePrioritizationWeights,
+                this.genePrioritizationCategoryThresholds
+            );
+        },
         genePrioritizationFilteredRows() {
             return gp2GenePrioritizationFilterRows(
-                this.genePrioritizationState.rows,
+                this.genePrioritizationScoredRows,
                 this.genePrioritizationFilters
             );
         },
@@ -287,6 +353,38 @@ export default {
         },
         onGenePrioritizationFiltersUpdate(filters) {
             this.genePrioritizationFilters = filters;
+        },
+        onGenePrioritizationDynamicEnabledUpdate(enabled) {
+            const next = Boolean(enabled);
+            if (next === this.genePrioritizationDynamicEnabled) {
+                return;
+            }
+            this.genePrioritizationDynamicEnabled = next;
+            if (next) {
+                this.genePrioritizationDynamicSortToken += 1;
+            }
+        },
+        onGenePrioritizationWeightsUpdate(weights) {
+            this.genePrioritizationWeights = weights || gp2GenePrioritizationDefaultWeights();
+            // Keep category cutoffs within the new max weighted score.
+            this.genePrioritizationCategoryThresholds =
+                gp2GenePrioritizationNormalizeCategoryThresholds(
+                    this.genePrioritizationCategoryThresholds,
+                    {
+                        max: gp2GenePrioritizationMaxWeightedScore(
+                            this.genePrioritizationWeights
+                        ),
+                    }
+                );
+            if (this.genePrioritizationDynamicEnabled) {
+                this.genePrioritizationDynamicSortToken += 1;
+            }
+        },
+        onGenePrioritizationCategoryThresholdsUpdate(thresholds) {
+            this.genePrioritizationCategoryThresholds =
+                gp2GenePrioritizationNormalizeCategoryThresholds(
+                    thresholds || gp2GenePrioritizationDefaultCategoryThresholds()
+                );
         },
         downloadLiteratureEvidence() {
             const panel = this.$refs.literaturePanel;
@@ -403,6 +501,29 @@ export default {
     min-height: 0;
     overflow: auto;
     padding: 14px 16px 18px;
+}
+
+.gp2-gp-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--cfde-border, #e6e1d6);
+}
+
+.gp2-gp-tab {
+    padding: 6px 14px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--cfde-muted, #6b6b6b);
+    cursor: pointer;
+}
+
+.gp2-gp-tab-active {
+    color: var(--cfde-blue, #2c5c97);
+    border-bottom-color: var(--cfde-blue, #2c5c97);
 }
 
 .gp2-research-status {

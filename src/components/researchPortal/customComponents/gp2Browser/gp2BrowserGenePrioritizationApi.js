@@ -114,6 +114,232 @@ export const GP2_GENE_PRIORITIZATION_SCORE_FIELDS = [
     },
 ];
 
+/**
+ * Normalized score columns that can be weighted under Advanced prioritization
+ * (everything in the Filters score row except Evidence Score).
+ */
+export const GP2_GENE_PRIORITIZATION_WEIGHT_FIELDS =
+    GP2_GENE_PRIORITIZATION_SCORE_FIELDS.slice(1);
+
+/** Integer weight range for Advanced prioritization sliders. */
+export const GP2_GENE_PRIORITIZATION_WEIGHT_MIN = 0;
+export const GP2_GENE_PRIORITIZATION_WEIGHT_MAX = 4;
+export const GP2_GENE_PRIORITIZATION_WEIGHT_DEFAULT = 1;
+
+/**
+ * Default Evidence Category cutoffs on the weighted Evidence Score (strict >):
+ * high > 4.1, medium > 2.85, low > 0; none when score <= low (default == 0).
+ */
+export const GP2_GENE_PRIORITIZATION_DYNAMIC_HIGH_DEFAULT = 4.1;
+export const GP2_GENE_PRIORITIZATION_DYNAMIC_MEDIUM_DEFAULT = 2.85;
+export const GP2_GENE_PRIORITIZATION_DYNAMIC_LOW_DEFAULT = 0;
+export const GP2_GENE_PRIORITIZATION_CATEGORY_THRESHOLD_STEP = 0.05;
+
+/** Slider keys shown under Evidence categories (None is derived: score ≤ Low). */
+export const GP2_GENE_PRIORITIZATION_CATEGORY_THRESHOLD_FIELDS = [
+    { key: "high", label: "High" },
+    { key: "medium", label: "Medium" },
+    { key: "low", label: "Low" },
+];
+
+/** Default weight map: every weightable field set to 1. */
+export function gp2GenePrioritizationDefaultWeights() {
+    const weights = {};
+    GP2_GENE_PRIORITIZATION_WEIGHT_FIELDS.forEach(({ field }) => {
+        weights[field] = GP2_GENE_PRIORITIZATION_WEIGHT_DEFAULT;
+    });
+    return weights;
+}
+
+/** Default category threshold map (High / Medium / Low). */
+export function gp2GenePrioritizationDefaultCategoryThresholds() {
+    return {
+        high: GP2_GENE_PRIORITIZATION_DYNAMIC_HIGH_DEFAULT,
+        medium: GP2_GENE_PRIORITIZATION_DYNAMIC_MEDIUM_DEFAULT,
+        low: GP2_GENE_PRIORITIZATION_DYNAMIC_LOW_DEFAULT,
+    };
+}
+
+function roundCategoryThreshold(value) {
+    const step = GP2_GENE_PRIORITIZATION_CATEGORY_THRESHOLD_STEP;
+    return Math.round(Number(value) / step) * step;
+}
+
+/**
+ * Normalize thresholds so high ≥ medium ≥ low ≥ 0, snapped to step.
+ * When `changedKey` is set, prefer keeping that slider's value and nudge neighbors.
+ */
+export function gp2GenePrioritizationNormalizeCategoryThresholds(
+    thresholds = {},
+    { changedKey = null, max = 32 } = {}
+) {
+    const ceiling = Math.max(0, Number(max) || 0);
+    let high = roundCategoryThreshold(
+        thresholds.high ?? GP2_GENE_PRIORITIZATION_DYNAMIC_HIGH_DEFAULT
+    );
+    let medium = roundCategoryThreshold(
+        thresholds.medium ?? GP2_GENE_PRIORITIZATION_DYNAMIC_MEDIUM_DEFAULT
+    );
+    let low = roundCategoryThreshold(
+        thresholds.low ?? GP2_GENE_PRIORITIZATION_DYNAMIC_LOW_DEFAULT
+    );
+
+    high = Math.max(0, Math.min(ceiling, high));
+    medium = Math.max(0, Math.min(ceiling, medium));
+    low = Math.max(0, Math.min(ceiling, low));
+
+    if (changedKey === "high") {
+        if (medium > high) {
+            medium = high;
+        }
+        if (low > medium) {
+            low = medium;
+        }
+    } else if (changedKey === "medium") {
+        if (high < medium) {
+            high = medium;
+        }
+        if (low > medium) {
+            low = medium;
+        }
+    } else if (changedKey === "low") {
+        if (medium < low) {
+            medium = low;
+        }
+        if (high < medium) {
+            high = medium;
+        }
+    } else {
+        if (medium > high) {
+            medium = high;
+        }
+        if (low > medium) {
+            low = medium;
+        }
+    }
+
+    return {
+        high: roundCategoryThreshold(high),
+        medium: roundCategoryThreshold(medium),
+        low: roundCategoryThreshold(low),
+    };
+}
+
+/** Legend rows reflecting the current category thresholds. */
+export function gp2GenePrioritizationCategoryThresholdLegend(thresholds) {
+    const normalized = gp2GenePrioritizationNormalizeCategoryThresholds(thresholds);
+    const format = (value) => {
+        const number = Number(value);
+        if (!Number.isFinite(number)) {
+            return "0";
+        }
+        return (Math.round(number * 100) / 100).toString();
+    };
+    return [
+        {
+            category: "high",
+            label: "High",
+            rule: `> ${format(normalized.high)}`,
+        },
+        {
+            category: "medium",
+            label: "Medium",
+            rule: `> ${format(normalized.medium)}`,
+        },
+        {
+            category: "low",
+            label: "Low",
+            rule: `> ${format(normalized.low)}`,
+        },
+        {
+            category: "none",
+            label: "None",
+            rule:
+                normalized.low === 0
+                    ? "= 0"
+                    : `≤ ${format(normalized.low)}`,
+        },
+    ];
+}
+
+/**
+ * Map a weighted Evidence Score to high / medium / low / none using
+ * strict `>` against the High / Medium / Low thresholds (None ≤ Low).
+ */
+export function gp2GenePrioritizationDynamicCategory(score, thresholds) {
+    const value = Number(score);
+    const { high, medium, low } = gp2GenePrioritizationNormalizeCategoryThresholds(
+        thresholds
+    );
+    if (!Number.isFinite(value) || value <= low) {
+        return "none";
+    }
+    if (value > high) {
+        return "high";
+    }
+    if (value > medium) {
+        return "medium";
+    }
+    return "low";
+}
+
+/**
+ * Weighted Evidence Score for one row: Σ (weight_i × column_i).
+ * Missing / non-numeric column values contribute 0.
+ */
+export function gp2GenePrioritizationWeightedEvidenceScore(row, weights = {}) {
+    let total = 0;
+    GP2_GENE_PRIORITIZATION_WEIGHT_FIELDS.forEach(({ field }) => {
+        const weight = Number(weights[field]);
+        const column = Number(row?.[field]);
+        if (!Number.isFinite(weight) || weight <= 0) {
+            return;
+        }
+        if (!Number.isFinite(column)) {
+            return;
+        }
+        total += weight * column;
+    });
+    return total;
+}
+
+/**
+ * Shallow-clone rows with Evidence_Score / Evidence_Category overridden from
+ * `weights` and category `thresholds`. Does not mutate the original API rows.
+ */
+export function gp2GenePrioritizationApplyWeights(rows, weights, thresholds) {
+    const weightMap = weights || {};
+    const categoryThresholds = gp2GenePrioritizationNormalizeCategoryThresholds(
+        thresholds
+    );
+    return (rows || []).map((row) => {
+        const evidenceScore = gp2GenePrioritizationWeightedEvidenceScore(
+            row,
+            weightMap
+        );
+        return {
+            ...row,
+            Evidence_Score: evidenceScore,
+            Evidence_Category: gp2GenePrioritizationDynamicCategory(
+                evidenceScore,
+                categoryThresholds
+            ),
+        };
+    });
+}
+
+/** Max Evidence Score when every weighted column is 1 (= sum of weights). */
+export function gp2GenePrioritizationMaxWeightedScore(weights = {}) {
+    let total = 0;
+    GP2_GENE_PRIORITIZATION_WEIGHT_FIELDS.forEach(({ field }) => {
+        const weight = Number(weights[field]);
+        if (Number.isFinite(weight) && weight > 0) {
+            total += weight;
+        }
+    });
+    return total > 0 ? total : GP2_GENE_PRIORITIZATION_WEIGHT_MAX;
+}
+
 /** Highest `Evidence_Score` present in `rows`, used as that slider's max bound. */
 export function gp2GenePrioritizationMaxEvidenceScore(rows) {
     let max = 0;
