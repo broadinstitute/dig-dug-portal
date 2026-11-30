@@ -1125,9 +1125,12 @@ export default Vue.component("gp2-browser", {
     },
     methods: {
         bioIndexHostFor(index) {
+            const name = String(index || "");
+            // Default project only: associations + ancestry probes/loads use GP2 BioIndex.
+            // Other projects (e.g. GIANT, GWAS-CE) keep resolveProjectBioIndexHost.
             if (
-                (!this.projectId || this.projectId === VKS_PROJECT_DEFAULT_ID) &&
-                String(index || "") === "associations"
+                normalizeProjectId(this.projectId) === VKS_PROJECT_DEFAULT_ID &&
+                (name === "associations" || name === "ancestry-associations")
             ) {
                 return GP2_ASSOCIATIONS_BIOINDEX_HOST;
             }
