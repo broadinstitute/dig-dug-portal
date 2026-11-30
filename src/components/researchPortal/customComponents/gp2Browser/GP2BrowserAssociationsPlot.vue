@@ -464,16 +464,28 @@
                     :class="{ 'is-pinned': genesDockPinned }"
                     :style="genesDockPinned ? genesDockPinnedStyle : null"
                 >
-                    <button
-                        type="button"
-                        class="gp2-genes-track-collapse-btn"
-                        :class="{ 'is-collapsed': genesTrackCollapsed }"
-                        :aria-label="genesTrackCollapsed ? 'Expand genes track' : 'Collapse genes track'"
-                        :title="genesTrackCollapsed ? 'Expand genes track' : 'Collapse genes track'"
-                        @click="onToggleGenesTrackCollapsed"
-                    >
-                        ^
-                    </button>
+                    <div class="gp2-genes-track-dock-actions">
+                        <button
+                            v-if="focusedViewTracksVisible"
+                            type="button"
+                            class="gp2-genes-track-zoom-out-btn"
+                            aria-label="Zoom out to search region"
+                            title="Zoom out to search region"
+                            @click="$emit('zoom-out')"
+                        >
+                            <b-icon icon="zoom-out" aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            class="gp2-genes-track-collapse-btn"
+                            :class="{ 'is-collapsed': genesTrackCollapsed }"
+                            :aria-label="genesTrackCollapsed ? 'Expand genes track' : 'Collapse genes track'"
+                            :title="genesTrackCollapsed ? 'Expand genes track' : 'Collapse genes track'"
+                            @click="onToggleGenesTrackCollapsed"
+                        >
+                            ^
+                        </button>
+                    </div>
                     <GP2BrowserGenesTrack
                         :key="genesTrackKey"
                         :genes="genesTrackData"
@@ -487,6 +499,7 @@
                         :color-by-gene-type="geneTypeColors"
                         :show-labels="!genesTrackCollapsed"
                         @track-layout="onGenesTrackLayout"
+                        @zoom-to-gene="$emit('zoom-to-gene', $event)"
                     />
                 </div>
             </div>
@@ -1507,11 +1520,18 @@ export default {
     z-index: 6;
 }
 
-.gp2-genes-track-collapse-btn {
+.gp2-genes-track-dock-actions {
     position: absolute;
     top: 4px;
     right: 4px;
     z-index: 7;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.gp2-genes-track-zoom-out-btn,
+.gp2-genes-track-collapse-btn {
     width: 22px;
     height: 22px;
     display: inline-flex;
@@ -1525,8 +1545,17 @@ export default {
     line-height: 1;
     cursor: pointer;
     transition: transform 0.15s ease;
+    padding: 0;
 }
 
+.gp2-genes-track-zoom-out-btn >>> svg,
+.gp2-genes-track-zoom-out-btn >>> .b-icon {
+    width: 12px;
+    height: 12px;
+    font-size: 12px;
+}
+
+.gp2-genes-track-zoom-out-btn:hover,
 .gp2-genes-track-collapse-btn:hover {
     background: var(--cfde-blue, #2c5c97);
     color: #ffffff;

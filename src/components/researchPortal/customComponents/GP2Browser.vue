@@ -32,10 +32,15 @@
                 v-if="canvasActive"
                 class="vks-header-controls"
                 :viewing-region-width-bp="viewingRegionWidthBp"
+                :search-region-width-bp="searchRegionWidthBp"
+                :gene-options="zoomGeneOptions"
+                :selected-gene-symbol="zoomSelectedGeneSymbol"
                 :data-table-open="dataTableOpen"
                 :ai-assistant-open="aiAssistantOpen"
                 :settings-open="settingsOpen"
                 @update:viewingRegionWidthBp="onViewingRegionWidthUpdate"
+                @update:selectedGeneSymbol="zoomSelectedGeneSymbol = $event || ''"
+                @zoom-to-gene="onZoomToGene"
                 @update:dataTableOpen="dataTableOpen = $event"
                 @toggle-assistant="aiAssistantOpen = !aiAssistantOpen"
                 @toggle-settings="settingsOpen = !settingsOpen"
@@ -106,6 +111,8 @@
                     @update:viewingCenterBp="onViewingCenterBpUpdate"
                     @commit-viewing-region="onCommitViewingRegion"
                     @pan-end="onRegionPanEnd"
+                    @zoom-to-gene="onZoomToGene"
+                    @zoom-out="onZoomOutToSearchRegion"
                     @toggle-position-marker="onTogglePositionMarker"
                     @toggle-gene-region="onToggleGeneRegionMarker"
                     @toggle-star-variant="onToggleStarVariant"
@@ -131,6 +138,7 @@
                     @close-data-table="dataTableOpen = false"
                     @start-search="onStartSearch"
                     @import-session="openSessionImport"
+                    @open-feature="onWelcomeFeatureOpen"
                 />
                 <GP2BrowserAiAssistantPanel
                     :open="aiAssistantOpen"
@@ -353,8 +361,10 @@ import {
     GP2_MAX_ACTIVE_REGION_WIDTH_BP,
     GP2_VIEWING_REGION_WIDTH_BP,
     clampViewingCenterBp,
+    computeGeneZoomWindow,
     computeGp2ViewingRegion,
     extractVariantPositionBp,
+    shouldRefetchFullAssociationsForZoomWidth,
 } from "./gp2Browser/gp2BrowserViewingRegion.js";
 import {
     emptyPlotMarkersState,
@@ -811,6 +821,8 @@ export default Vue.component("gp2-browser", {
             // 0 = "None": focused viewing tracks start hidden until the user
             // picks a zoom level.
             viewingRegionWidthBp: 0,
+            /** Gene symbol selected in the Zoom panel (informational; zoom applies immediately). */
+            zoomSelectedGeneSymbol: "",
             dataRegion: null,
             regionLoadProgress: emptyRegionLoadProgress(),
             regionLoadDismissTimer: null,
@@ -1037,6 +1049,40 @@ export default Vue.component("gp2-browser", {
                 this.regionShiftBp,
                 this.regionZoomOut,
                 this.zoomOutLimitRegion
+            );
+        },
+        searchRegionWidthBp() {
+            const region = this.activeRegion || this.searchSession?.region;
+            if (!region) {
+                return 0;
+            }
+            const start = Number(region.start);
+            const end = Number(region.end);
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+                return 0;
+            }
+            return Math.round(end - start);
+        },
+        zoomGeneOptions() {
+            const rows = Array.isArray(this.genesState?.data) ? this.genesState.data : [];
+            const bySymbol = new Map();
+            rows.forEach((gene) => {
+                const symbol = String(gene?.gene_name || gene?.gene || "").trim();
+                const start = Number(gene?.start);
+                const end = Number(gene?.end);
+                if (
+                    !symbol ||
+                    !Number.isFinite(start) ||
+                    !Number.isFinite(end) ||
+                    end <= start ||
+                    bySymbol.has(symbol)
+                ) {
+                    return;
+                }
+                bySymbol.set(symbol, { symbol, start, end });
+            });
+            return Array.from(bySymbol.values()).sort((left, right) =>
+                left.symbol.localeCompare(right.symbol)
             );
         },
         viewingRegionHalfWidthBp() {
@@ -1538,27 +1584,88 @@ export default Vue.component("gp2-browser", {
                 return;
             }
             this.viewingCenterBp = clamped;
-            if (this.refetchAssociationsOnZoom) {
+            if (
+                this.refetchAssociationsOnZoom &&
+                shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+            ) {
                 this.scheduleZoomedAssociationsRefetch(180);
             }
         },
         onCommitViewingRegion() {
-            if (this.refetchAssociationsOnZoom) {
+            if (
+                this.refetchAssociationsOnZoom &&
+                shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+            ) {
                 this.scheduleZoomedAssociationsRefetch(0);
             }
         },
         onViewingRegionWidthUpdate(nextWidthBp) {
-            const width = Number(nextWidthBp);
+            let width = Number(nextWidthBp);
             if (!Number.isFinite(width) || width < 0) {
                 return;
             }
+            const searchWidth = this.searchRegionWidthBp;
+            if (width > 0 && searchWidth > 0 && width >= searchWidth) {
+                // Full search span is equivalent to no focused zoom.
+                width = 0;
+            }
+            const prev = this.viewingRegionWidthBp;
             this.viewingRegionWidthBp = width;
+            if (width <= 0) {
+                this.zoomSelectedGeneSymbol = "";
+            }
+            this.applyZoomWidthDataRule(width, { previousWidth: prev });
+        },
+        /**
+         * ≤100 kb focused window → full association refetch for viewRegion;
+         * None or >100 kb → keep downsampled search-region rows.
+         */
+        applyZoomWidthDataRule(widthBp, { previousWidth = null } = {}) {
+            if (shouldRefetchFullAssociationsForZoomWidth(widthBp)) {
+                this.scheduleZoomedAssociationsRefetch(180);
+                return;
+            }
+            if (this.zoomViewAreaRefetchTimer) {
+                clearTimeout(this.zoomViewAreaRefetchTimer);
+                this.zoomViewAreaRefetchTimer = null;
+            }
+            this.zoomAssociationsRequestToken += 1;
+            this.lastZoomedAssociationsRegion = null;
+            if (
+                shouldRefetchFullAssociationsForZoomWidth(previousWidth) ||
+                Number(widthBp) <= 0
+            ) {
+                this.restoreZoom0AssociationRows();
+            }
+        },
+        onZoomToGene(payload) {
+            const searchRegion = this.activeRegion || this.searchSession?.region;
+            const gene = {
+                start: payload?.start,
+                end: payload?.end,
+            };
+            const window = computeGeneZoomWindow(gene, searchRegion);
+            if (!window) {
+                return;
+            }
+            this.zoomSelectedGeneSymbol = String(payload?.gene || "").trim();
+            this.viewingCenterBp = window.centerBp;
+            const prev = this.viewingRegionWidthBp;
+            this.viewingRegionWidthBp = window.widthBp;
+            this.applyZoomWidthDataRule(window.widthBp, { previousWidth: prev });
+        },
+        onZoomOutToSearchRegion() {
+            this.onViewingRegionWidthUpdate(0);
         },
         onRegionViewAreaUpdate(nextViewArea) {
             const clamped = clampRegionViewArea(nextViewArea);
             const changed = clamped !== this.regionViewArea;
             this.regionViewArea = clamped;
-            if (changed && this.refetchAssociationsOnZoom) {
+            if (
+                changed &&
+                this.refetchAssociationsOnZoom &&
+                shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+            ) {
                 this.scheduleZoomedAssociationsRefetch(180);
             }
         },
@@ -1582,6 +1689,8 @@ export default Vue.component("gp2-browser", {
             this.regionViewArea = 0;
             this.regionShiftBp = 0;
             this.viewingCenterBp = null;
+            this.viewingRegionWidthBp = 0;
+            this.zoomSelectedGeneSymbol = "";
             this.restoreZoom0AssociationRows();
             if (this.searchSession?.region) {
                 this.applyDataRegion(this.activeRegion);
@@ -1675,9 +1784,13 @@ export default Vue.component("gp2-browser", {
                 !this.refetchAssociationsOnZoom ||
                 !this.searchSession?.region ||
                 !this.viewRegion ||
-                !this.isSectionChecked("associations")
+                !this.isSectionChecked("associations") ||
+                !shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
             ) {
-                if (!this.refetchAssociationsOnZoom) {
+                if (
+                    !this.refetchAssociationsOnZoom ||
+                    !shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+                ) {
                     this.restoreZoom0AssociationRows();
                 }
                 return;
@@ -2787,6 +2900,20 @@ export default Vue.component("gp2-browser", {
                 regionLabel: formatRegion(region),
             });
         },
+        onWelcomeFeatureOpen(payload) {
+            const action = payload?.action;
+            if (
+                action === "genePrioritization" ||
+                action === "associatedPhenotypes"
+            ) {
+                this.activeResearchPanelId = action;
+                return;
+            }
+            // Learn GP2 Browser panel will be added later.
+            if (action === "learnBrowser") {
+                return;
+            }
+        },
         onMenuAction(payload) {
             if (
                 payload.action === "resetSearch" ||
@@ -2820,6 +2947,10 @@ export default Vue.component("gp2-browser", {
                 payload.action === "associatedPhenotypes"
             ) {
                 this.activeResearchPanelId = payload.action;
+                return;
+            }
+            if (payload.action === "learnBrowser") {
+                // Learn GP2 Browser panel will be added later.
                 return;
             }
             // Reopen existing LE without regenerating; otherwise run the

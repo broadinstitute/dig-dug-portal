@@ -694,8 +694,11 @@ export default {
                     }
                     // GP2 has no active-region width cap (Variant Sifter's 500 kb
                     // trim does not apply here).
+                    // Store the final (possibly expanded) span as chr:start-end so
+                    // the next Change region expand pads this region, not the gene.
                     regionLabel = formatRegion(region);
-                    geneOrVariantQuery = this.locusQuery.trim();
+                    geneOrVariantQuery = regionLabel;
+                    regionExpandBp = null;
                 }
 
                 const nextSession = {

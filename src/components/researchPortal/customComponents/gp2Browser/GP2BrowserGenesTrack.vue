@@ -6,12 +6,15 @@
             :class="{ 'is-gene-hover': Boolean(hoveredGene) }"
             @mousemove="onMouseMove"
             @mouseout="onMouseOut"
+            @click="onCanvasClick"
         ></canvas>
         <div
             v-if="hoveredGene"
             ref="infoPanel"
             class="vks-genes-track-info-panel"
             role="status"
+            @mouseenter="onInfoPanelEnter"
+            @mouseleave="onInfoPanelLeave"
         >
             <p class="vks-genes-track-info-name">{{ hoveredGene.gene_name }}</p>
             <p class="vks-genes-track-info-row">
@@ -29,6 +32,13 @@
                     <span>{{ geneTypeLabel }}</span>
                 </span>
             </p>
+            <button
+                type="button"
+                class="vks-genes-track-info-zoom"
+                @click.stop="onZoomToHoveredGene"
+            >
+                Click to zoom to this gene
+            </button>
         </div>
     </div>
 </template>
@@ -116,6 +126,8 @@ export default {
             hoveredGene: null,
             hoverAnchorX: 0,
             hoverAnchorY: 0,
+            infoPanelPinned: false,
+            hoverClearTimer: null,
         };
     },
     computed: {
@@ -214,6 +226,7 @@ export default {
         if (this.resizeObserver) {
             this.resizeObserver.disconnect();
         }
+        this.cancelHoverClear();
     },
     methods: {
         onResize() {
@@ -226,8 +239,25 @@ export default {
             const dock = this.$refs.container?.parentElement;
             return measureVksPlotStackCanvasWidth(dock);
         },
+        cancelHoverClear() {
+            if (this.hoverClearTimer) {
+                clearTimeout(this.hoverClearTimer);
+                this.hoverClearTimer = null;
+            }
+        },
         clearHover() {
+            this.cancelHoverClear();
             this.hoveredGene = null;
+            this.infoPanelPinned = false;
+        },
+        scheduleHoverClear() {
+            this.cancelHoverClear();
+            this.hoverClearTimer = setTimeout(() => {
+                this.hoverClearTimer = null;
+                if (!this.infoPanelPinned) {
+                    this.hoveredGene = null;
+                }
+            }, 160);
         },
         positionInfoPanel() {
             const panel = this.$refs.infoPanel;
@@ -241,20 +271,59 @@ export default {
                 this.$refs.container
             );
         },
+        onInfoPanelEnter() {
+            this.cancelHoverClear();
+            this.infoPanelPinned = true;
+        },
+        onInfoPanelLeave() {
+            this.infoPanelPinned = false;
+            this.clearHover();
+        },
+        emitZoomToGene(gene) {
+            if (!gene) {
+                return;
+            }
+            this.$emit("zoom-to-gene", {
+                gene: gene.gene_name || gene.gene,
+                start: gene.start,
+                end: gene.end,
+            });
+            this.clearHover();
+        },
+        onZoomToHoveredGene() {
+            this.emitZoomToGene(this.hoveredGene);
+        },
+        onCanvasClick(event) {
+            const canvas = this.$refs.canvas;
+            if (!canvas || !this.geneHitRegions.length) {
+                return;
+            }
+            const { x, y } = canvasPointerPosition(event, canvas);
+            const hit = findGeneHitAtCanvasPoint(this.geneHitRegions, x, y);
+            if (!hit?.gene) {
+                return;
+            }
+            this.emitZoomToGene(hit.gene);
+        },
         onMouseMove(event) {
             const canvas = this.$refs.canvas;
             if (!canvas || !this.geneHitRegions.length) {
-                this.clearHover();
+                if (!this.infoPanelPinned) {
+                    this.scheduleHoverClear();
+                }
                 return;
             }
 
             const { x, y } = canvasPointerPosition(event, canvas);
             const hit = findGeneHitAtCanvasPoint(this.geneHitRegions, x, y);
             if (!hit) {
-                this.clearHover();
+                if (!this.infoPanelPinned) {
+                    this.scheduleHoverClear();
+                }
                 return;
             }
 
+            this.cancelHoverClear();
             this.hoverAnchorX = x;
             this.hoverAnchorY = y;
             this.hoveredGene = hit.gene;
@@ -263,7 +332,10 @@ export default {
             if (event.relatedTarget && this.$refs.container?.contains(event.relatedTarget)) {
                 return;
             }
-            this.clearHover();
+            if (this.infoPanelPinned) {
+                return;
+            }
+            this.scheduleHoverClear();
         },
         renderTrack() {
             const canvas = this.$refs.canvas;
@@ -392,7 +464,7 @@ export default {
     background: #ffffff;
     border: 1px solid var(--cfde-border, #e6e1d6);
     box-shadow: 0 8px 20px rgba(20, 22, 30, 0.14);
-    pointer-events: none;
+    pointer-events: auto;
 }
 
 .vks-genes-track-info-name {
@@ -413,8 +485,28 @@ export default {
     color: var(--cfde-ink, #33363d);
 }
 
-.vks-genes-track-info-row:last-child {
+.vks-genes-track-info-row:last-of-type {
     margin-bottom: 0;
+}
+
+.vks-genes-track-info-zoom {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--cfde-muted, #6b6b6b);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.vks-genes-track-info-zoom:hover {
+    color: var(--cfde-blue, #2c5c97);
 }
 
 .vks-genes-track-info-type {

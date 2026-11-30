@@ -11,6 +11,7 @@
                 :welcome-title="welcomeTitle"
                 @start-search="$emit('start-search', $event)"
                 @import-session="$emit('import-session')"
+                @open-feature="$emit('open-feature', $event)"
             />
             <div v-if="canvasActive" class="vks-canvas-tracks">
                 <template v-for="section in canvasTrackSections">
@@ -77,6 +78,8 @@
                         @update:v2gSelectedLinks="$emit('update:v2gSelectedLinks', $event)"
                         @update:s2gSelectedLinks="$emit('update:s2gSelectedLinks', $event)"
                         @update:qtlDeselectedGenes="$emit('update:qtlDeselectedGenes', $event)"
+                        @zoom-to-gene="$emit('zoom-to-gene', $event)"
+                        @zoom-out="$emit('zoom-out')"
                     />
                     <VariantSifterTrackStrip
                         v-else
