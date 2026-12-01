@@ -2904,14 +2904,10 @@ export default Vue.component("gp2-browser", {
             const action = payload?.action;
             if (
                 action === "genePrioritization" ||
+                action === "lociPrioritization" ||
                 action === "associatedPhenotypes"
             ) {
                 this.activeResearchPanelId = action;
-                return;
-            }
-            // Learn GP2 Browser panel will be added later.
-            if (action === "learnBrowser") {
-                return;
             }
         },
         onMenuAction(payload) {
@@ -2944,13 +2940,10 @@ export default Vue.component("gp2-browser", {
             }
             if (
                 payload.action === "genePrioritization" ||
+                payload.action === "lociPrioritization" ||
                 payload.action === "associatedPhenotypes"
             ) {
                 this.activeResearchPanelId = payload.action;
-                return;
-            }
-            if (payload.action === "learnBrowser") {
-                // Learn GP2 Browser panel will be added later.
                 return;
             }
             // Reopen existing LE without regenerating; otherwise run the

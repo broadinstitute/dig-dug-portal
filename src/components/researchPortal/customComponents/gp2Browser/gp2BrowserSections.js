@@ -32,6 +32,15 @@ export const GP2_BROWSER_SECTIONS = [
         trackImplemented: false,
     },
     {
+        id: "gwas-vs-qtl",
+        label: "GWAS vs QTL",
+        drawerLabel: "GWAS vs QTL",
+        shortLabel: "G×Q",
+        description:
+            "Temporary compare plots for GWAS β / −log10(P) against QTL β / −log10(P).",
+        trackImplemented: false,
+    },
+    {
         id: "credible-sets",
         label: "Credible sets",
         drawerLabel: "Cred. sets",
@@ -77,6 +86,7 @@ export const GP2_DEFAULT_VISIBLE_SECTION_IDS = [
     "gene-scores",
     "associations",
     "qtl-evidences",
+    "gwas-vs-qtl",
     "genes",
 ];
 

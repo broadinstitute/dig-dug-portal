@@ -280,10 +280,17 @@ export default {
             featureCards: [
                 {
                     id: "genePrioritization",
-                    title: "Gene prioritization",
+                    title: "Prioritize genes",
                     description:
                         "Rank genes at a locus with evidence scores, filters, and optional weighted scoring.",
                     icon: "/images/gp2_browser/gene_prioritize.svg",
+                },
+                {
+                    id: "lociPrioritization",
+                    title: "Prioritize loci",
+                    description:
+                        "Rank loci by aggregate evidence scores, composition rules, and custom weights.",
+                    icon: "/images/gp2_browser/loci_prioritize.svg",
                 },
                 {
                     id: "associatedPhenotypes",
@@ -291,13 +298,6 @@ export default {
                     description:
                         "Browse phenotypes linked to your locus and open related association evidence.",
                     icon: "/images/gp2_browser/asso_phenotypes.svg",
-                },
-                {
-                    id: "learnBrowser",
-                    title: "Learn GP2 Browser",
-                    description:
-                        "Get oriented with the workspace layout, tracks, and core exploration tools.",
-                    icon: "/images/gp2_browser/learn_browser.svg",
                 },
             ],
         };

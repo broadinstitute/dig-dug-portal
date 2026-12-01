@@ -8,31 +8,14 @@
             v-if="displayLoci.length && visibleEvidenceRows.length"
             class="gp2-gene-scores-board"
         >
-            <!-- Locus titles sit above the aligned label/matrix grid. -->
-            <div class="gp2-gene-scores-locus-titles">
-                <div class="gp2-gene-scores-locus-titles-spacer" aria-hidden="true"></div>
-                <div class="gp2-gene-scores-locus-titles-row">
-                    <header
-                        v-for="locus in displayLoci"
-                        :key="`title-${locus.locusId}`"
-                        class="gp2-gene-scores-locus-head"
-                        :style="{ minWidth: locusMinWidth(locus) + 'px' }"
-                    >
-                        <h3>
-                            Locus
-                            {{
-                                locus.locusNumber != null
-                                    ? locus.locusNumber
-                                    : ""
-                            }}
-                        </h3>
-                        <span>{{ locus.regionLabel }}</span>
-                    </header>
-                </div>
-            </div>
-
+            <!--
+              One flex row: sticky labels + per-locus columns.
+              Header and gene matrix share the same locus column so they
+              cannot drift apart (separate title/matrix rows caused misalignment).
+            -->
             <div class="gp2-gene-scores-aligned">
                 <div class="gp2-gene-scores-row-labels" aria-hidden="true">
+                    <div class="gp2-gene-scores-title-spacer"></div>
                     <div class="gp2-gene-scores-gene-head-spacer">Genes</div>
                     <div
                         v-for="evidence in visibleEvidenceRows"
@@ -48,15 +31,63 @@
                         v-for="locus in displayLoci"
                         :key="locus.locusId"
                         class="gp2-gene-scores-locus"
-                        :style="{ minWidth: locusMinWidth(locus) + 'px' }"
                     >
+                        <header class="gp2-gene-scores-locus-head">
+                            <div class="gp2-gene-scores-locus-head-text">
+                                <button
+                                    v-if="showPinControls"
+                                    type="button"
+                                    class="gp2-gene-scores-locus-pin"
+                                    :class="{
+                                        'is-pinned': isLocusPinned(locus),
+                                    }"
+                                    :title="
+                                        isLocusPinned(locus)
+                                            ? 'Unpin locus'
+                                            : 'Pin locus'
+                                    "
+                                    :aria-pressed="
+                                        isLocusPinned(locus) ? 'true' : 'false'
+                                    "
+                                    @click="$emit('toggle-pin', locus.locusId)"
+                                >
+                                    {{ isLocusPinned(locus) ? "★" : "☆" }}
+                                </button>
+                                <h3>
+                                    Locus
+                                    {{
+                                        locus.locusNumber != null
+                                            ? locus.locusNumber
+                                            : ""
+                                    }}
+                                </h3>
+                                <button
+                                    v-if="canNavigateLocusRegion(locus)"
+                                    type="button"
+                                    class="gp2-gene-scores-locus-region"
+                                    :title="`Search ${locus.regionLabel}`"
+                                    @click="onLocusRegionClick(locus)"
+                                >
+                                    {{ locus.regionLabel }}
+                                </button>
+                                <span v-else>{{ locus.regionLabel }}</span>
+                                <span
+                                    v-if="locusMetaLabel(locus)"
+                                    class="gp2-gene-scores-locus-meta"
+                                >
+                                    {{ locusMetaLabel(locus) }}
+                                </span>
+                            </div>
+                            <div
+                                v-if="showLocusBar"
+                                class="gp2-gene-scores-locus-bar"
+                                aria-hidden="true"
+                            ></div>
+                        </header>
                         <div
                             class="gp2-gene-scores-matrix"
                             :style="{
-                                gridTemplateColumns: `repeat(${Math.max(
-                                    locus.genes.length,
-                                    1
-                                )}, minmax(72px, 1fr))`,
+                                gridTemplateColumns: locusGridColumns(locus),
                                 gridTemplateRows: matrixRowTemplate,
                             }"
                         >
@@ -68,13 +99,13 @@
                                 :class="{
                                     'is-clickable': canHighlightGene(gene),
                                     'is-highlighted': isGeneHighlighted(gene),
+                                    'is-static': isStaticGeneLabel(gene),
                                 }"
-                                :disabled="!canHighlightGene(gene)"
+                                :disabled="isGeneButtonDisabled(gene)"
                                 :title="geneHighlightTitle(gene)"
                                 @click="onGeneClick(gene)"
                             >
-                                {{ gene.symbol
-                                }}{{ gene.trackGene ? "" : "*" }}
+                                {{ geneLabel(gene) }}
                             </button>
                             <div
                                 v-for="cell in matrixCells(locus)"
@@ -111,7 +142,10 @@
             Turn on at least one score column in the Gene scores drawer.
         </p>
 
-        <p v-if="hasUnmappedGenes" class="gp2-gene-scores-footnote">
+        <p
+            v-if="showUnmappedGeneFootnote && hasUnmappedGenes"
+            class="gp2-gene-scores-footnote"
+        >
             * Gene symbol has no match in the loaded gene track for this region.
         </p>
     </div>
@@ -145,10 +179,38 @@ export default {
             type: Array,
             default: () => [],
         },
+        /** Bar under the locus title spanning that locus's gene columns. */
+        showLocusBar: {
+            type: Boolean,
+            default: false,
+        },
+        showPinControls: {
+            type: Boolean,
+            default: false,
+        },
+        pinnedLocusIds: {
+            type: Array,
+            default: () => [],
+        },
+        /** Optional `(locus) => string` for extra head meta (aggregates, etc.). */
+        locusMetaFormatter: {
+            type: Function,
+            default: null,
+        },
+        /**
+         * When false (e.g. Tools → Loci prioritization), skip gene-track match
+         * asterisks and the matching footnote — that view is not workspace-scoped.
+         */
+        showUnmappedGeneFootnote: {
+            type: Boolean,
+            default: true,
+        },
     },
     computed: {
         displayLoci() {
-            return this.model?.loci || [];
+            return (this.model?.loci || []).filter(
+                (locus) => Array.isArray(locus?.genes) && locus.genes.length > 0
+            );
         },
         visibleEvidenceRows() {
             const rows = this.model?.evidenceRows || [];
@@ -185,8 +247,20 @@ export default {
         },
     },
     methods: {
-        locusMinWidth(locus) {
-            return Math.max(220, (locus.genes?.length || 1) * COL_W);
+        locusGridColumns(locus) {
+            const count = Math.max(locus?.genes?.length || 0, 1);
+            return `repeat(${count}, ${COL_W}px)`;
+        },
+        geneLabel(gene) {
+            const symbol = String(gene?.symbol || "").trim();
+            if (
+                this.showUnmappedGeneFootnote &&
+                symbol &&
+                !gene?.trackGene
+            ) {
+                return `${symbol}*`;
+            }
+            return symbol;
         },
         canHighlightGene(gene) {
             return (
@@ -196,6 +270,16 @@ export default {
                 Number(gene.start) !== Number(gene.end)
             );
         },
+        isStaticGeneLabel(gene) {
+            return !this.canHighlightGene(gene) && !this.showUnmappedGeneFootnote;
+        },
+        isGeneButtonDisabled(gene) {
+            if (this.canHighlightGene(gene)) {
+                return false;
+            }
+            // Loci prioritization: plain labels, not "missing track" errors.
+            return this.showUnmappedGeneFootnote;
+        },
         isGeneHighlighted(gene) {
             const key = String(gene?.symbol || "")
                 .trim()
@@ -204,7 +288,9 @@ export default {
         },
         geneHighlightTitle(gene) {
             if (!this.canHighlightGene(gene)) {
-                return `${gene.symbol} (no gene-track match)`;
+                return this.showUnmappedGeneFootnote
+                    ? `${gene.symbol} (no gene-track match)`
+                    : String(gene?.symbol || "");
             }
             return this.isGeneHighlighted(gene)
                 ? `Clear highlight for ${gene.symbol}`
@@ -219,6 +305,34 @@ export default {
                 start: Number(gene.start),
                 end: Number(gene.end),
             });
+        },
+        canNavigateLocusRegion(locus) {
+            const region = locus?.region;
+            return (
+                Boolean(region) &&
+                Number.isFinite(Number(region.start)) &&
+                Number.isFinite(Number(region.end))
+            );
+        },
+        onLocusRegionClick(locus) {
+            if (!this.canNavigateLocusRegion(locus)) {
+                return;
+            }
+            this.$emit("navigate-region", {
+                chr: String(locus.region.chr),
+                start: Number(locus.region.start),
+                end: Number(locus.region.end),
+            });
+        },
+        isLocusPinned(locus) {
+            const id = String(locus?.locusId || "").trim();
+            return Boolean(id) && (this.pinnedLocusIds || []).includes(id);
+        },
+        locusMetaLabel(locus) {
+            if (typeof this.locusMetaFormatter !== "function") {
+                return "";
+            }
+            return String(this.locusMetaFormatter(locus) || "").trim();
         },
         matrixCells(locus) {
             const cells = [];
@@ -305,23 +419,6 @@ export default {
     padding-bottom: 6px;
 }
 
-.gp2-gene-scores-locus-titles {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    min-width: max-content;
-}
-
-.gp2-gene-scores-locus-titles-spacer {
-    flex: 0 0 var(--gs-label-w);
-}
-
-.gp2-gene-scores-locus-titles-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 14px;
-}
-
 .gp2-gene-scores-aligned {
     display: flex;
     align-items: flex-start;
@@ -330,6 +427,7 @@ export default {
 }
 
 .gp2-gene-scores-row-labels {
+    box-sizing: border-box;
     flex: 0 0 var(--gs-label-w);
     display: flex;
     flex-direction: column;
@@ -337,6 +435,12 @@ export default {
     left: 0;
     z-index: 2;
     background: #fff;
+}
+
+.gp2-gene-scores-title-spacer {
+    box-sizing: border-box;
+    min-height: 52px;
+    margin-bottom: 8px;
 }
 
 .gp2-gene-scores-gene-head-spacer {
@@ -372,19 +476,40 @@ export default {
 }
 
 .gp2-gene-scores-locus {
+    box-sizing: border-box;
     flex: 0 0 auto;
     border: none;
     background: #fff;
-    padding: 0 8px;
+    padding: 0;
 }
 
 .gp2-gene-scores-locus-head {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-height: 52px;
+    margin-bottom: 8px;
+    padding: 0 2px;
+}
+
+.gp2-gene-scores-locus-head-text {
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: baseline;
     gap: 8px;
-    padding: 0 4px 8px;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.gp2-gene-scores-locus-bar {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--cfde-blue, #2c5c97);
+    opacity: 0.55;
 }
 
 .gp2-gene-scores-locus-head h3 {
@@ -393,6 +518,49 @@ export default {
     font-weight: 700;
     line-height: 1.2;
     color: var(--cfde-ink, #33363d);
+}
+
+.gp2-gene-scores-locus-pin {
+    margin: 0;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: #c5cad1;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.gp2-gene-scores-locus-pin.is-pinned,
+.gp2-gene-scores-locus-pin:hover {
+    color: #e0a800;
+}
+
+.gp2-gene-scores-locus-region {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--cfde-blue, #2c5c97);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.gp2-gene-scores-locus-region:hover {
+    color: var(--cfde-ink, #1b365d);
+}
+
+.gp2-gene-scores-locus-meta {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--cfde-muted, #6b6b6b);
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .gp2-gene-scores-locus-head span {
@@ -443,6 +611,13 @@ export default {
 .gp2-gene-scores-gene-col-head:disabled {
     cursor: default;
     opacity: 0.72;
+    text-decoration: none;
+}
+
+.gp2-gene-scores-gene-col-head.is-static,
+.gp2-gene-scores-gene-col-head.is-static:disabled {
+    opacity: 1;
+    cursor: default;
     text-decoration: none;
 }
 

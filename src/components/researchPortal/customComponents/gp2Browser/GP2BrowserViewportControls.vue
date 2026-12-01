@@ -73,6 +73,16 @@
                         </option>
                     </select>
                 </div>
+                <div class="gp2-zoom-panel-row gp2-zoom-panel-row-actions">
+                    <button
+                        type="button"
+                        class="gp2-zoom-reset-btn"
+                        :disabled="!canResetZoom"
+                        @click="onResetZoom"
+                    >
+                        Reset zoom
+                    </button>
+                </div>
             </div>
         </div>
         <div class="vks-viewport-actions">
@@ -232,6 +242,12 @@ export default {
             }
             return Math.round(width);
         },
+        canResetZoom() {
+            return (
+                Number(this.viewingRegionWidthBp) > 0 ||
+                Boolean(String(this.selectedGeneSymbol || "").trim())
+            );
+        },
     },
     mounted() {
         document.addEventListener("mousedown", this.onDocumentMouseDown, true);
@@ -308,6 +324,13 @@ export default {
                     end: gene.end,
                 });
             }
+        },
+        onResetZoom() {
+            if (!this.canResetZoom) {
+                return;
+            }
+            this.$emit("update:selectedGeneSymbol", "");
+            this.$emit("update:viewingRegionWidthBp", 0);
         },
     },
 };
@@ -408,6 +431,39 @@ export default {
 .gp2-zoom-gene-select {
     flex: 1 1 auto;
     min-width: 0;
+}
+
+.gp2-zoom-panel-row-actions {
+    justify-content: flex-end;
+}
+
+.gp2-zoom-reset-btn {
+    margin: 0;
+    padding: 5px 12px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--cfde-blue, #2c5c97);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.gp2-zoom-reset-btn:hover:not(:disabled) {
+    color: #ffffff;
+    background: var(--cfde-blue, #2c5c97);
+    border-color: var(--cfde-blue, #2c5c97);
+}
+
+.gp2-zoom-reset-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.gp2-zoom-reset-btn:focus-visible {
+    outline: 2px solid var(--cfde-orange, #e07b39);
+    outline-offset: 2px;
 }
 
 .vks-viewport-actions {

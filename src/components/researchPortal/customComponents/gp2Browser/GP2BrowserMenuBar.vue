@@ -78,7 +78,8 @@ export default {
                   ];
 
             const toolsItems = [
-                { id: "genePrioritization", label: "Gene prioritization" },
+                { id: "genePrioritization", label: "Prioritize genes" },
+                { id: "lociPrioritization", label: "Prioritize loci" },
                 { id: "associatedPhenotypes", label: "Associated phenotypes" },
                 { id: "literatureEvidence", label: "Literature evidence" },
             ];

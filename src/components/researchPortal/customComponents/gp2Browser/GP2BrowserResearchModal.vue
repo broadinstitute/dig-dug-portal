@@ -66,15 +66,32 @@
                 </button>
             </header>
             <div class="gp2-research-body">
-                <template v-if="panelId === 'genePrioritization'">
+                <template v-if="panelId === 'lociPrioritization'">
                     <div v-if="genePrioritizationState.loading" class="gp2-research-status">
-                        Loading gene prioritization data…
+                        Loading locus scores…
+                    </div>
+                    <div
+                        v-else-if="genePrioritizationState.error"
+                        class="gp2-research-status gp2-research-status-error"
+                    >
+                        {{ genePrioritizationState.error }}
+                    </div>
+                    <GP2BrowserLociPrioritizationPanel
+                        v-else
+                        :rows="genePrioritizationState.rows"
+                        :search-region="searchRegion"
+                        @navigate-region="$emit('navigate-region', $event)"
+                    />
+                </template>
+                <template v-else-if="panelId === 'genePrioritization'">
+                    <div v-if="genePrioritizationState.loading" class="gp2-research-status">
+                        Loading gene scores…
                     </div>
                     <div v-else-if="genePrioritizationState.error" class="gp2-research-status gp2-research-status-error">
                         {{ genePrioritizationState.error }}
                     </div>
                     <template v-else>
-                        <div class="gp2-gp-tabs" role="tablist" aria-label="Gene prioritization">
+                        <div class="gp2-gp-tabs" role="tablist" aria-label="Prioritize genes">
                             <button
                                 type="button"
                                 role="tab"
@@ -186,6 +203,7 @@
 import GP2BrowserGenePrioritizationAdvanced from "./GP2BrowserGenePrioritizationAdvanced.vue";
 import GP2BrowserGenePrioritizationFilters from "./GP2BrowserGenePrioritizationFilters.vue";
 import GP2BrowserGenePrioritizationTable from "./GP2BrowserGenePrioritizationTable.vue";
+import GP2BrowserLociPrioritizationPanel from "./GP2BrowserLociPrioritizationPanel.vue";
 import GP2BrowserLiteratureEvidencePanel from "./GP2BrowserLiteratureEvidencePanel.vue";
 import {
     fetchGp2GenePrioritization,
@@ -199,7 +217,8 @@ import {
 } from "./gp2BrowserGenePrioritizationApi.js";
 
 const RESEARCH_PANEL_TITLES = {
-    genePrioritization: "Gene prioritization",
+    genePrioritization: "Prioritize genes",
+    lociPrioritization: "Prioritize loci",
     associatedPhenotypes: "Associated phenotypes",
     literatureEvidence: "Literature evidence",
 };
@@ -210,6 +229,7 @@ export default {
         GP2BrowserGenePrioritizationAdvanced,
         GP2BrowserGenePrioritizationFilters,
         GP2BrowserGenePrioritizationTable,
+        GP2BrowserLociPrioritizationPanel,
         GP2BrowserLiteratureEvidencePanel,
     },
     props: {
@@ -330,7 +350,10 @@ export default {
         panelId: {
             immediate: true,
             handler(panelId) {
-                if (panelId === "genePrioritization") {
+                if (
+                    panelId === "genePrioritization" ||
+                    panelId === "lociPrioritization"
+                ) {
                     this.loadGenePrioritization();
                 }
             },

@@ -1,14 +1,18 @@
 /**
  * QTL plot-row mapping for GP2 Browser.
  *
- * QTL evidences render like Associations (searching-region overview + 50 kb
- * viewing-region plot, same load-time downsampling) except: no LD scores and
- * no recombination signal are loaded for QTL. Dots are colored by gene
- * identity and shaped as an upward triangle (beta > 0) or downward triangle
- * (beta < 0) instead of using color for effect direction.
+ * QTL evidences render like Associations (searching-region overview + focused
+ * viewing-region plot, same load-time downsampling). Default fill is by QTL
+ * gene; optional “GWAS LD score” mode reuses the Associations LD map. Shape
+ * encodes beta sign (up/down triangle). Recombination bands can appear, but
+ * QTL does not load its own LD or recombination series.
  */
 import { qtlVariantLabel } from "./gp2BrowserQtlApi.js";
 import GP2_CATEGORICAL_COLORS from "@/utils/colors.js";
+
+/** QTL region-plot color modes (shared by searching + viewing tracks). */
+export const GP2_QTL_COLOR_MODE_GWAS_LD = "gwasLd";
+export const GP2_QTL_COLOR_MODE_QTL_GENE = "qtlGene";
 
 /** Fallback fill for a gene not present in the color map (e.g. missing gene field). */
 export const GP2_QTL_GENE_FALLBACK_COLOR = "#8a8a8a";

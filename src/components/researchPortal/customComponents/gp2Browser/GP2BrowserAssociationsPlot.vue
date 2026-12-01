@@ -266,6 +266,9 @@
                             v-else
                             :plot-rows="qtlSearchingPlotRows || []"
                             :gene-color-map="qtlGeneColorMap"
+                            :color-mode="qtlColorMode"
+                            :ld-loading="ldLoading"
+                            :ld-reference-variant="qtlLdReferenceVariant"
                             :deselected-genes="qtlDeselectedGenes"
                             :hovered-legend-gene="hoveredQtlGene"
                             @hover-gene="hoveredQtlGene = $event"
@@ -287,6 +290,7 @@
                             :shared-canvas-width="stackCanvasWidth"
                             :plot-markers="plotMarkers"
                             :utils="utils"
+                            @update:colorMode="qtlColorMode = $event"
                             @update:regionShiftBp="$emit('update:regionShiftBp', $event)"
                             @update:regionViewArea="$emit('update:regionViewArea', $event)"
                             @update:viewingCenterBp="$emit('update:viewingCenterBp', $event)"
@@ -308,6 +312,9 @@
                                 v-else
                                 :plot-rows="qtlViewingPlotRows || []"
                                 :gene-color-map="qtlGeneColorMap"
+                                :color-mode="qtlColorMode"
+                                :ld-loading="ldLoading"
+                                :ld-reference-variant="qtlLdReferenceVariant"
                                 :deselected-genes="qtlDeselectedGenes"
                                 :hovered-legend-gene="hoveredQtlGene"
                                 :display-height="120"
@@ -571,6 +578,7 @@ import {
     restrictQtlRowsToRegion,
 } from "./gp2BrowserQtlApi.js";
 import {
+    GP2_QTL_COLOR_MODE_QTL_GENE,
     buildGp2QtlGeneColorMap,
     qtlRowsToPlotData,
 } from "./gp2BrowserQtlPlotData.js";
@@ -600,6 +608,7 @@ export default {
             genesTrackHeight: 0,
             genesTrackCollapsed: false,
             hoveredQtlGene: null,
+            qtlColorMode: GP2_QTL_COLOR_MODE_QTL_GENE,
             genesDockPinned: false,
             genesDockPinnedStyle: {},
             genesDockPinFrame: null,
@@ -1049,6 +1058,9 @@ export default {
         /** Genes unchecked in the gene-color legend (opt-out; empty = show all). */
         qtlDeselectedGenes() {
             return this.qtlState?.deselectedGenes || [];
+        },
+        qtlLdReferenceVariant() {
+            return this.plotOverlaysState?.refVariant || null;
         },
         /**
          * Compact searching-region overview: downsampled, like Associations.

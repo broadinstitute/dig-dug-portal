@@ -19,58 +19,105 @@
             </span>
         </div>
         <div
-            v-if="showLegend && legendGenes.length"
-            class="gp2-qtl-region-plot-gene-legend-wrap"
+            v-if="showLegend && isGwasLdColorMode"
+            class="gp2-qtl-region-plot-legend gp2-qtl-region-plot-ld-legend"
         >
-            <button
-                type="button"
-                class="gp2-qtl-gene-legend-toggle"
-                :aria-expanded="geneLegendExpanded ? 'true' : 'false'"
-                :title="
-                    geneLegendExpanded
-                        ? 'Collapse gene list'
-                        : 'Expand gene list'
-                "
-                @click="geneLegendExpanded = !geneLegendExpanded"
-            >
-                <span class="gp2-qtl-gene-legend-toggle-chevron" aria-hidden="true">
-                    {{ geneLegendExpanded ? "▾" : "▸" }}
-                </span>
-                <span class="gp2-qtl-gene-legend-toggle-label">
-                    Genes
-                    <span class="gp2-qtl-gene-legend-toggle-count">
-                        {{ selectedLegendGeneCount }}/{{ legendGenes.length }}
-                        selected
-                    </span>
-                </span>
-            </button>
-            <div
-                v-show="geneLegendExpanded"
-                class="gp2-qtl-region-plot-legend gp2-qtl-region-plot-gene-legend"
-            >
-                <label
-                    v-for="entry in legendGenes"
-                    :key="entry.gene"
-                    class="vks-legend-item gp2-qtl-gene-legend-item"
-                    @mouseenter="$emit('hover-gene', entry.gene)"
-                    @mouseleave="$emit('hover-gene', null)"
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #82409950"></span>
+                <span>r2 == 1</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #d0363350"></span>
+                <span>1 &gt; r2 &gt;= 0.8</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #ee982d50"></span>
+                <span>0.8 &gt; r2 &gt;= 0.6</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #4db05250"></span>
+                <span>0.6 &gt; r2 &gt;= 0.4</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #32afd550"></span>
+                <span>0.4 &gt; r2 &gt;= 0.2</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #2074b650"></span>
+                <span>0.2 &gt; r2 &gt; 0</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #33333320"></span>
+                <span>No data</span>
+            </span>
+        </div>
+        <div v-if="showLegend" class="gp2-qtl-color-controls">
+            <label class="gp2-qtl-color-mode">
+                <span>Color variants with</span>
+                <select
+                    class="gp2-qtl-color-mode-select"
+                    :value="colorMode"
+                    aria-label="Color variants with"
+                    @change="onColorModeChange"
                 >
-                    <input
-                        type="checkbox"
-                        :style="{ accentColor: entry.color }"
-                        :checked="!deselectedGenes.includes(entry.gene)"
-                        @change="onToggleGeneChecked(entry.gene, $event)"
-                    />
-                    <span>{{ entry.gene }}</span>
-                </label>
-                <label class="vks-legend-item gp2-qtl-gene-legend-item gp2-qtl-gene-legend-all">
-                    <input
-                        type="checkbox"
-                        :checked="deselectedGenes.length === 0"
-                        @change="onToggleAllGenesChecked($event)"
-                    />
-                    <span>Select / unselect all</span>
-                </label>
+                    <option value="gwasLd">GWAS LD score</option>
+                    <option value="qtlGene">QTL gene</option>
+                </select>
+            </label>
+            <div
+                v-if="isQtlGeneColorMode && legendGenes.length"
+                class="gp2-qtl-region-plot-gene-legend-wrap"
+            >
+                <button
+                    type="button"
+                    class="gp2-qtl-gene-legend-toggle"
+                    :aria-expanded="geneLegendExpanded ? 'true' : 'false'"
+                    :title="
+                        geneLegendExpanded
+                            ? 'Collapse gene list'
+                            : 'Expand gene list'
+                    "
+                    @click="geneLegendExpanded = !geneLegendExpanded"
+                >
+                    <span class="gp2-qtl-gene-legend-toggle-chevron" aria-hidden="true">
+                        {{ geneLegendExpanded ? "▾" : "▸" }}
+                    </span>
+                    <span class="gp2-qtl-gene-legend-toggle-label">
+                        Genes
+                        <span class="gp2-qtl-gene-legend-toggle-count">
+                            {{ selectedLegendGeneCount }}/{{ legendGenes.length }}
+                            selected
+                        </span>
+                    </span>
+                </button>
+                <div
+                    v-show="geneLegendExpanded"
+                    class="gp2-qtl-region-plot-legend gp2-qtl-region-plot-gene-legend"
+                >
+                    <label
+                        v-for="entry in legendGenes"
+                        :key="entry.gene"
+                        class="vks-legend-item gp2-qtl-gene-legend-item"
+                        @mouseenter="$emit('hover-gene', entry.gene)"
+                        @mouseleave="$emit('hover-gene', null)"
+                    >
+                        <input
+                            type="checkbox"
+                            :style="{ accentColor: entry.color }"
+                            :checked="!deselectedGenes.includes(entry.gene)"
+                            @change="onToggleGeneChecked(entry.gene, $event)"
+                        />
+                        <span>{{ entry.gene }}</span>
+                    </label>
+                    <label class="vks-legend-item gp2-qtl-gene-legend-item gp2-qtl-gene-legend-all">
+                        <input
+                            type="checkbox"
+                            :checked="deselectedGenes.length === 0"
+                            @change="onToggleAllGenesChecked($event)"
+                        />
+                        <span>Select / unselect all</span>
+                    </label>
+                </div>
             </div>
         </div>
         <div ref="canvasWrap" class="gp2-qtl-region-plot-canvas-wrap">
@@ -191,7 +238,17 @@ import {
     renderCompactSearchingPlotAxis,
     renderGp2FullPlotAxisNoSecondary,
 } from "./gp2BrowserRegionPlotAxis.js";
-import { gp2QtlColorForGene, gp2QtlDotFillColor } from "./gp2BrowserQtlPlotData.js";
+import {
+    getLdDotColor,
+    resolveRowLdScore,
+} from "../kpVariantSifter/variantSifterPlotShared.js";
+import { getLatestGp2LdScoreMap } from "./gp2BrowserLdServer.js";
+import {
+    GP2_QTL_COLOR_MODE_GWAS_LD,
+    GP2_QTL_COLOR_MODE_QTL_GENE,
+    gp2QtlColorForGene,
+    gp2QtlDotFillColor,
+} from "./gp2BrowserQtlPlotData.js";
 
 /** Upward triangle (beta > 0) or downward triangle (beta < 0), filled solid. */
 const GP2_QTL_HOVER_HIGHLIGHT_COLOR = "#FF0000";
@@ -266,6 +323,20 @@ export default {
         geneColorMap: {
             type: Object,
             default: () => ({}),
+        },
+        /** `gwasLd` | `qtlGene` — shared by searching + viewing QTL tracks. */
+        colorMode: {
+            type: String,
+            default: GP2_QTL_COLOR_MODE_QTL_GENE,
+        },
+        /** When Associations LD finishes/refreshes, recolor QTL in GWAS LD mode. */
+        ldLoading: {
+            type: Boolean,
+            default: false,
+        },
+        ldReferenceVariant: {
+            type: String,
+            default: null,
         },
         deselectedGenes: {
             type: Array,
@@ -345,6 +416,12 @@ export default {
         };
     },
     computed: {
+        isGwasLdColorMode() {
+            return this.colorMode === GP2_QTL_COLOR_MODE_GWAS_LD;
+        },
+        isQtlGeneColorMode() {
+            return this.colorMode !== GP2_QTL_COLOR_MODE_GWAS_LD;
+        },
         /** `{gene, color}` pairs for the gene-color legend, sorted alphabetically. */
         legendGenes() {
             return Object.keys(this.geneColorMap || {})
@@ -555,6 +632,17 @@ export default {
             },
             deep: true,
         },
+        colorMode() {
+            this.renderPlot();
+        },
+        ldLoading(next, prev) {
+            if (prev && !next) {
+                this.renderPlot();
+            }
+        },
+        ldReferenceVariant() {
+            this.renderPlot();
+        },
         hoveredLegendGene() {
             this.renderPlot();
         },
@@ -615,6 +703,25 @@ export default {
         }
     },
     methods: {
+        onColorModeChange(event) {
+            const next = String(event?.target?.value || "").trim();
+            if (
+                next !== GP2_QTL_COLOR_MODE_GWAS_LD &&
+                next !== GP2_QTL_COLOR_MODE_QTL_GENE
+            ) {
+                return;
+            }
+            this.$emit("update:colorMode", next);
+        },
+        resolveQtlDotColor(row) {
+            if (this.isGwasLdColorMode) {
+                const ldScore = resolveRowLdScore(row, getLatestGp2LdScoreMap());
+                return getLdDotColor(ldScore);
+            }
+            return gp2QtlDotFillColor(
+                gp2QtlColorForGene(row?.Gene, this.geneColorMap)
+            );
+        },
         onResize() {
             this.renderPlot();
         },
@@ -717,9 +824,7 @@ export default {
 
                 const xPos = xStart + (position - xMin) * xPosByPixel;
                 const yPos = yStart - (negLog10 - yMin) * yPosByPixel;
-                const dotColor = gp2QtlDotFillColor(
-                    gp2QtlColorForGene(row.Gene, this.geneColorMap)
-                );
+                const dotColor = this.resolveQtlDotColor(row);
                 const pointingUp = !(Number(row.Beta) < 0);
                 const variantId = row["Variant ID"];
                 const isStarred = isVariantStarred(this.starredVariants, variantId);
@@ -1176,10 +1281,16 @@ export default {
             }
 
             const row = hit.row;
+            const ldScore = this.isGwasLdColorMode
+                ? resolveRowLdScore(row, getLatestGp2LdScoreMap())
+                : null;
             tooltip.innerHTML = [
                 `<strong>${row["Variant ID"] || ""}</strong>`,
                 `P-value: ${row["P-Value"] ?? ""}`,
                 `Beta: ${row.Beta ?? ""}`,
+                ldScore != null && Number.isFinite(ldScore)
+                    ? `LD r²: ${ldScore.toFixed(3)}`
+                    : null,
                 row.Gene ? `Gene: ${row.Gene}` : null,
                 row.Tissue ? `Tissue: ${row.Tissue}` : null,
                 row.Dataset ? `Dataset: ${row.Dataset}` : null,
@@ -1236,14 +1347,28 @@ export default {
 }
 
 .gp2-qtl-region-plot-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
     text-align: left;
     padding: 4px 6px 14px;
     font-size: 12px;
     color: #333333;
 }
 
-.gp2-qtl-region-plot-gene-legend-wrap {
+.gp2-qtl-color-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 20px;
     padding: 0 6px 10px;
+}
+
+.gp2-qtl-region-plot-gene-legend-wrap {
+    flex: 1 1 220px;
+    min-width: 0;
+    padding: 0;
 }
 
 .gp2-qtl-gene-legend-toggle {
@@ -1309,6 +1434,46 @@ export default {
 
 .vks-legend-item:last-child {
     margin-right: 0;
+}
+
+.gp2-qtl-color-mode {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cfde-ink, #33363d);
+    cursor: pointer;
+}
+
+.gp2-qtl-color-mode-select {
+    margin: 0;
+    padding: 2px 6px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--cfde-ink, #33363d);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.gp2-qtl-region-plot-ld-legend {
+    padding-top: 0;
+}
+
+.plot-legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    vertical-align: middle;
 }
 
 .plot-legend-band {

@@ -86,6 +86,13 @@
                         @update:pValueMax="$emit('update:qtlPValueMax', $event)"
                         @toggle-star-variant="$emit('toggle-qtl-star-variant', $event)"
                     />
+                    <GP2BrowserGwasVsQtlDrawer
+                        v-else-if="openSection.id === 'gwas-vs-qtl'"
+                        :associations-state="associationsState"
+                        :qtl-state="qtlState"
+                        :plot-markers="plotMarkers"
+                        :utils="utils"
+                    />
                     <VariantSifterCredibleSetsDrawer
                         v-else-if="openSection.id === 'credible-sets'"
                         :credible-sets-state="credibleSetsState"
@@ -200,6 +207,7 @@ import VariantSifterAssociationsDrawer from "../kpVariantSifter/VariantSifterAss
 import VariantSifterCredibleSetsDrawer from "../kpVariantSifter/VariantSifterCredibleSetsDrawer.vue";
 import GP2BrowserGenesDrawer from "./GP2BrowserGenesDrawer.vue";
 import GP2BrowserQtlDrawer from "./GP2BrowserQtlDrawer.vue";
+import GP2BrowserGwasVsQtlDrawer from "./GP2BrowserGwasVsQtlDrawer.vue";
 import GP2BrowserGeneScoresDrawer from "./GP2BrowserGeneScoresDrawer.vue";
 import VariantSifterGlobalEnrichmentDrawer from "../kpVariantSifter/VariantSifterGlobalEnrichmentDrawer.vue";
 import VariantSifterV2gDrawer from "../kpVariantSifter/VariantSifterV2gDrawer.vue";
@@ -212,6 +220,7 @@ export default {
         VariantSifterCredibleSetsDrawer,
         GP2BrowserGenesDrawer,
         GP2BrowserQtlDrawer,
+        GP2BrowserGwasVsQtlDrawer,
         GP2BrowserGeneScoresDrawer,
         VariantSifterGlobalEnrichmentDrawer,
         VariantSifterV2gDrawer,
