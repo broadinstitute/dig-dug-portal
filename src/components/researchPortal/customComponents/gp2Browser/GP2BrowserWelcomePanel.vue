@@ -1,16 +1,6 @@
 <template>
-    <div class="vks-welcome" role="region" aria-labelledby="vks-welcome-title">
+    <div class="vks-welcome" role="region" aria-label="Start a new search">
         <div class="vks-welcome-card">
-            <header class="vks-welcome-head">
-                <h2 id="vks-welcome-title">{{ welcomeTitle }}</h2>
-                <p class="vks-welcome-lead">
-                    GP2 Browser helps you explore genetic associations, credible
-                    sets, enrichment, and variant-to-gene links across a shared genomic
-                    locus. Stack section visualizers, filter each track, and compare
-                    variants that survive your cross-section criteria.
-                </p>
-            </header>
-
             <form class="vks-welcome-form" @submit.prevent="onSubmit">
                 <h3 class="vks-welcome-form-title">Start a new search</h3>
 
@@ -90,66 +80,67 @@
                         </select>
                     </div>
 
-                    <div class="vks-welcome-field vks-welcome-field--wide">
-                        <label class="vks-welcome-label" :for="locusInputId">
-                            Gene or variant
-                        </label>
-                        <div class="vks-welcome-typeahead">
-                            <input
-                                :id="locusInputId"
-                                v-model="geneOrVariantQuery"
-                                type="text"
-                                class="vks-welcome-input"
-                                autocomplete="off"
-                                placeholder="e.g. SNCA, rs356182, chr4:89704960, chr4:89650000-89850000"
-                                @focus="onGeneOrVariantFocus"
-                                @input="onGeneOrVariantInput"
-                            />
-                            <div
-                                v-if="geneListOpen && geneSuggestions.length"
-                                class="vks-welcome-suggestions"
-                                role="listbox"
-                                aria-label="Gene suggestions"
-                            >
-                                <button
-                                    v-for="gene in geneSuggestions"
-                                    :key="gene"
-                                    type="button"
-                                    class="vks-welcome-suggestion vks-welcome-suggestion--gene"
-                                    role="option"
-                                    @mousedown.prevent="selectGene(gene)"
+                    <div class="vks-welcome-field vks-welcome-field--wide vks-welcome-locus-row">
+                        <div class="vks-welcome-locus-main">
+                            <label class="vks-welcome-label" :for="locusInputId">
+                                Gene or variant
+                            </label>
+                            <div class="vks-welcome-typeahead">
+                                <input
+                                    :id="locusInputId"
+                                    v-model="geneOrVariantQuery"
+                                    type="text"
+                                    class="vks-welcome-input"
+                                    autocomplete="off"
+                                    placeholder="e.g. SNCA, rs356182, chr4:89704960, chr4:89650000-89850000"
+                                    @focus="onGeneOrVariantFocus"
+                                    @input="onGeneOrVariantInput"
+                                />
+                                <div
+                                    v-if="geneListOpen && geneSuggestions.length"
+                                    class="vks-welcome-suggestions"
+                                    role="listbox"
+                                    aria-label="Gene suggestions"
                                 >
-                                    <span class="vks-welcome-suggestion-label">
-                                        {{ gene }}
-                                    </span>
-                                </button>
+                                    <button
+                                        v-for="gene in geneSuggestions"
+                                        :key="gene"
+                                        type="button"
+                                        class="vks-welcome-suggestion vks-welcome-suggestion--gene"
+                                        role="option"
+                                        @mousedown.prevent="selectGene(gene)"
+                                    >
+                                        <span class="vks-welcome-suggestion-label">
+                                            {{ gene }}
+                                        </span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                        <p class="vks-welcome-hint">
+                        <div class="vks-welcome-locus-expand">
+                            <label class="vks-welcome-label" :for="expandSelectId">
+                                Region expand
+                            </label>
+                            <select
+                                :id="expandSelectId"
+                                v-model="regionExpandBp"
+                                class="vks-welcome-select"
+                            >
+                                <option
+                                    v-for="option in regionExpandOptions"
+                                    :key="String(option.value)"
+                                    :value="option.value"
+                                >
+                                    {{ option.label }}
+                                </option>
+                            </select>
+                        </div>
+                        <p class="vks-welcome-hint vks-welcome-locus-hint">
                             Genes, variants, and locations are converted to a genomic
                             region for the locus view. Enter a location as
                             <strong>chr:position</strong> (e.g. chr4:89704960), or a
                             region as <strong>chr:start-end</strong>.
                         </p>
-                    </div>
-
-                    <div class="vks-welcome-field">
-                        <label class="vks-welcome-label" :for="expandSelectId">
-                            Region expand
-                        </label>
-                        <select
-                            :id="expandSelectId"
-                            v-model="regionExpandBp"
-                            class="vks-welcome-select"
-                        >
-                            <option
-                                v-for="option in regionExpandOptions"
-                                :key="String(option.value)"
-                                :value="option.value"
-                            >
-                                {{ option.label }}
-                            </option>
-                        </select>
                     </div>
                 </div>
 
@@ -179,6 +170,25 @@
                     </button>
                 </footer>
             </form>
+
+            <section class="vks-welcome-features" aria-label="Browser features">
+                <button
+                    v-for="card in featureCards"
+                    :key="card.id"
+                    type="button"
+                    class="vks-welcome-feature-card"
+                    @click="onFeatureCardClick(card)"
+                >
+                    <img
+                        class="vks-welcome-feature-icon"
+                        :src="card.icon"
+                        :alt="''"
+                        aria-hidden="true"
+                    />
+                    <span class="vks-welcome-feature-title">{{ card.title }}</span>
+                    <span class="vks-welcome-feature-desc">{{ card.description }}</span>
+                </button>
+            </section>
         </div>
     </div>
 </template>
@@ -201,10 +211,6 @@ import {
     projectUsesTokenSearch,
     VKS_PROJECT_DEFAULT_ID,
 } from "../kpVariantSifter/variantSifterProjects.js";
-import {
-    activeRegionTrimmedMessage,
-    ensureRegionWithinActiveDataLimit,
-} from "../kpVariantSifter/variantSifterRegionPan.js";
 import {
     applyGwasCeMetadataToSearchFields,
     fetchGwasCeTokenMetadata,
@@ -271,6 +277,29 @@ export default {
             metadataFetching: false,
             resolvedRegionLabel: "",
             regionExpandOptions: REGION_EXPAND_OPTIONS,
+            featureCards: [
+                {
+                    id: "genePrioritization",
+                    title: "Prioritize genes",
+                    description:
+                        "Rank genes at a locus with evidence scores, filters, and optional weighted scoring.",
+                    icon: "/images/gp2_browser/gene_prioritize.svg",
+                },
+                {
+                    id: "lociPrioritization",
+                    title: "Prioritize loci",
+                    description:
+                        "Rank loci by aggregate evidence scores, composition rules, and custom weights.",
+                    icon: "/images/gp2_browser/loci_prioritize.svg",
+                },
+                {
+                    id: "associatedPhenotypes",
+                    title: "Associated phenotypes",
+                    description:
+                        "Browse phenotypes linked to your locus and open related association evidence.",
+                    icon: "/images/gp2_browser/asso_phenotypes.svg",
+                },
+            ],
         };
     },
     computed: {
@@ -572,6 +601,12 @@ export default {
             }
             return "";
         },
+        onFeatureCardClick(card) {
+            if (!card?.id) {
+                return;
+            }
+            this.$emit("open-feature", { action: card.id });
+        },
         async onSubmit() {
             this.errorMessage = "";
             this.resolvedRegionLabel = "";
@@ -625,17 +660,8 @@ export default {
                     return;
                 }
 
-                const ensured = ensureRegionWithinActiveDataLimit(region);
-                if (ensured.trimmed) {
-                    window.alert(
-                        activeRegionTrimmedMessage(
-                            ensured.originalRegion,
-                            ensured.region
-                        )
-                    );
-                }
-                region = ensured.region;
-
+                // GP2 has no active-region width cap (Variant Sifter's 500 kb
+                // trim does not apply here).
                 this.resolvedRegionLabel = formatRegion(region);
                 this.$emit("start-search", {
                     phenotype,
@@ -647,10 +673,8 @@ export default {
                     geneOrVariantQuery: this.geneOrVariantQuery.trim(),
                     regionExpandBp: this.regionExpandBp,
                     gwasCeToken: gwasCeToken || null,
-                    regionTrimmed: Boolean(ensured.trimmed),
-                    regionBeforeTrim: ensured.trimmed
-                        ? ensured.originalRegion
-                        : null,
+                    regionTrimmed: false,
+                    regionBeforeTrim: null,
                 });
             } finally {
                 this.submitting = false;
@@ -675,34 +699,15 @@ export default {
 
 .vks-welcome-card {
     pointer-events: auto;
-    width: min(760px, 100%);
+    width: min(860px, 100%);
     background: #ffffff;
     border: 1px solid var(--cfde-border, #e6e1d6);
     border-radius: 12px;
     box-shadow: 0 12px 36px rgba(20, 22, 30, 0.1);
 }
 
-.vks-welcome-head {
-    padding: 22px 24px 10px;
-    border-bottom: 1px solid var(--cfde-border, #e6e1d6);
-}
-
-.vks-welcome-head h2 {
-    margin: 0 0 8px;
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--cfde-blue, #2c5c97);
-}
-
-.vks-welcome-lead {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.55;
-    color: var(--cfde-muted, #6b6b6b);
-}
-
 .vks-welcome-form {
-    padding: 18px 24px 22px;
+    padding: 22px 24px 8px;
 }
 
 .vks-welcome-form-title {
@@ -719,6 +724,17 @@ export default {
 }
 
 .vks-welcome-field--wide {
+    grid-column: 1 / -1;
+}
+
+.vks-welcome-locus-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+    gap: 8px 16px;
+    align-items: start;
+}
+
+.vks-welcome-locus-hint {
     grid-column: 1 / -1;
 }
 
@@ -862,6 +878,58 @@ export default {
     align-items: center;
     gap: 12px;
     margin-top: 18px;
+    margin-bottom: 8px;
+}
+
+.vks-welcome-features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    padding: 8px 24px 24px;
+}
+
+.vks-welcome-feature-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding: 22px 16px 18px;
+    border: none;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(20, 22, 30, 0.1);
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vks-welcome-feature-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(20, 22, 30, 0.14);
+}
+
+.vks-welcome-feature-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+    display: block;
+}
+
+.vks-welcome-feature-title {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #3a3a7a;
+}
+
+.vks-welcome-feature-desc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--cfde-muted, #6b6b6b);
 }
 
 .vks-welcome-import,
@@ -904,6 +972,14 @@ export default {
     }
 
     .vks-welcome-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .vks-welcome-locus-row {
+        grid-template-columns: 1fr;
+    }
+
+    .vks-welcome-features {
         grid-template-columns: 1fr;
     }
 }

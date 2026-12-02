@@ -85,6 +85,7 @@ import {
     genomicPositionToCanvasX,
     isCanvasPointInXAxisInteractionZone,
     isVariantStarred,
+    renderGeneRegionXAxisBands,
     renderLivePositionGuideline,
     renderPlotMarkerLines,
     renderStarDot,
@@ -106,7 +107,9 @@ import {
     getInternalPlotHeight,
     measureAssociationCanvasWidth,
     normalizePlotMargin,
+    associationRowRsidLabel,
     renderDiamond,
+    renderRefVariantRsidLabel,
     renderTrackHighlightBands,
     renderPlotAxis,
     renderPlotDot,
@@ -225,6 +228,9 @@ export default {
         },
         positionMarkers() {
             return this.plotMarkers?.positionMarkers || [];
+        },
+        geneRegionMarkers() {
+            return this.plotMarkers?.geneRegionMarkers || [];
         },
         dotMenuVariantId() {
             return this.dotMenuRow?.["Variant ID"] || "";
@@ -476,6 +482,12 @@ export default {
 
                 if (isRef) {
                     renderDiamond(ctx, xPos, yPos, VKS_LD_REFERENCE_COLOR);
+                    renderRefVariantRsidLabel(
+                        ctx,
+                        xPos,
+                        yPos,
+                        associationRowRsidLabel(row)
+                    );
                 } else if (isStarred) {
                     renderStarDot(ctx, xPos, yPos, dotColor);
                 } else {
@@ -486,6 +498,15 @@ export default {
             renderPlotMarkerLines(ctx, {
                 starredVariants: this.starredVariants,
                 positionMarkers: this.positionMarkers,
+                visibleRegion,
+                margin,
+                plotWidth,
+                plotHeight,
+                canvasHeight,
+            });
+
+            renderGeneRegionXAxisBands(ctx, {
+                geneRegionMarkers: this.geneRegionMarkers,
                 visibleRegion,
                 margin,
                 plotWidth,

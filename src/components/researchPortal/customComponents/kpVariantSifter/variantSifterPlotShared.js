@@ -323,6 +323,41 @@ export function renderDiamond(ctx, xPos, yPos, color) {
     ctx.restore();
 }
 
+/** rsID / dbSNP label from an association plot row, or `""`. */
+export function associationRowRsidLabel(row) {
+    return String(row?.rsID || row?.dbSNP || row?.["rsID"] || "").trim();
+}
+
+/**
+ * Draw an rsID to the upper-right of the reference-variant diamond.
+ */
+export function renderRefVariantRsidLabel(
+    ctx,
+    xPos,
+    yPos,
+    label,
+    color = VKS_LD_REFERENCE_COLOR
+) {
+    const text = String(label || "").trim();
+    if (!text || !ctx) {
+        return;
+    }
+    ctx.save();
+    // Retina canvases are 2× CSS px; 20px here reads ~10px on screen.
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    const labelX = xPos + 14;
+    const labelY = yPos - 12;
+    const width = ctx.measureText(text).width;
+    const height = 18;
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillRect(labelX - 3, labelY - height + 2, width + 6, height);
+    ctx.fillStyle = color;
+    ctx.fillText(text, labelX, labelY);
+    ctx.restore();
+}
+
 export function renderRecombinationLine(ctx, margin, plotWidth, plotHeight, region, recombData) {
     if (!recombData?.position?.length) {
         return;

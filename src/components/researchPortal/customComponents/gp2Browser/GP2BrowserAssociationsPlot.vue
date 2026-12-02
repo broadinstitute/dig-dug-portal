@@ -18,6 +18,32 @@
         </div>
         <template v-else-if="hasPlotSeriesData">
             <div ref="plotStack" class="vks-associations-plot-stack">
+                <div v-if="showGeneScoresSection" class="vks-plot-section">
+                    <header class="vks-plot-section-head">
+                        <h3 class="vks-plot-section-title">Gene scores</h3>
+                    </header>
+                    <div
+                        v-if="geneScoresState.loading"
+                        class="vks-associations-plot-status vks-associations-plot-status--inline"
+                    >
+                        Loading gene scores…
+                    </div>
+                    <div
+                        v-else-if="geneScoresState.error"
+                        class="vks-associations-plot-status vks-associations-plot-status--inline vks-associations-plot-status--warning"
+                        role="status"
+                    >
+                        {{ geneScoresState.error }}
+                    </div>
+                    <GP2BrowserGeneScoresPanel
+                        v-else-if="geneScoresModel"
+                        :model="geneScoresModel"
+                        :visible-fields="geneScoresState.visibleFields"
+                        :gene-region-markers="plotMarkers?.geneRegionMarkers || []"
+                        @toggle-gene-region="$emit('toggle-gene-region', $event)"
+                        @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
+                    />
+                </div>
                 <div v-if="showGwasCeAssociationsSection" class="vks-plot-section">
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">GWAS-CE associations</h3>
@@ -63,7 +89,7 @@
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">
                             Associations
-                            <span class="vks-plot-section-subtitle">(search region: downsampled — all p&le;0.05 kept, p&gt;0.05 kept with probability (1&minus;p)&#8313;; viewing region: raw, un-downsampled)</span>
+                            <span class="vks-plot-section-subtitle">({{ associationsDownsampleLabel }})</span>
                         </h3>
                     </header>
                     <div
@@ -106,12 +132,14 @@
                         <GP2BrowserAssociationRegionPlot
                             v-else
                             :plot-rows="series.plotData"
-                            :display-height="24"
+                            :display-height="searchingTrackDisplayHeight"
                             :pan-mode="'searching'"
                             :highlight-view-region="viewRegion"
-                            :show-view-region-handle="true"
-                            :show-view-region-bridge="searchIndex === searchingPlotSeries.length - 1"
-                            :bridge-genes="bridgeGenesForPlot"
+                            :show-view-region-handle="focusedViewTracksVisible"
+                            :show-view-region-bridge="
+                                focusedViewTracksVisible &&
+                                    searchIndex === searchingPlotSeries.length - 1
+                            "
                             :viewing-center-bp="viewingCenterBp"
                             :viewing-region-half-width-bp="viewingRegionHalfWidthBp"
                             :show-legend="
@@ -212,7 +240,7 @@
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">
                             QTL evidences
-                            <span class="vks-plot-section-subtitle">(search region: downsampled — all p&le;0.05 kept, p&gt;0.05 kept with probability (1&minus;p)&#8313;; viewing region: raw, un-downsampled)</span>
+                            <span class="vks-plot-section-subtitle">({{ qtlDownsampleLabel }})</span>
                         </h3>
                     </header>
                     <div
@@ -230,20 +258,26 @@
                     </div>
                     <template v-else>
                         <div
-                            v-if="!qtlSearchingPlotRows"
+                            v-if="!qtlFilteredDownsampledRows.length"
                             class="vks-associations-plot-status vks-associations-plot-status--inline"
                         >
                             No QTL evidence for this locus.
                         </div>
                         <GP2BrowserQtlRegionPlot
                             v-else
-                            :plot-rows="qtlSearchingPlotRows"
-                            :display-height="24"
+                            :plot-rows="qtlSearchingPlotRows || []"
+                            :gene-color-map="qtlGeneColorMap"
+                            :color-mode="qtlColorMode"
+                            :ld-loading="ldLoading"
+                            :ld-reference-variant="qtlLdReferenceVariant"
+                            :deselected-genes="qtlDeselectedGenes"
+                            :hovered-legend-gene="hoveredQtlGene"
+                            @hover-gene="hoveredQtlGene = $event"
+                            :display-height="searchingTrackDisplayHeight"
                             pan-mode="searching"
                             :highlight-view-region="viewRegion"
-                            :show-view-region-handle="true"
-                            :show-view-region-bridge="true"
-                            :bridge-genes="bridgeGenesForPlot"
+                            :show-view-region-handle="focusedViewTracksVisible"
+                            :show-view-region-bridge="focusedViewTracksVisible"
                             :viewing-center-bp="viewingCenterBp"
                             :viewing-region-half-width-bp="viewingRegionHalfWidthBp"
                             :show-legend="true"
@@ -257,6 +291,7 @@
                             :shared-canvas-width="stackCanvasWidth"
                             :plot-markers="plotMarkers"
                             :utils="utils"
+                            @update:colorMode="qtlColorMode = $event"
                             @update:regionShiftBp="$emit('update:regionShiftBp', $event)"
                             @update:regionViewArea="$emit('update:regionViewArea', $event)"
                             @update:viewingCenterBp="$emit('update:viewingCenterBp', $event)"
@@ -265,40 +300,49 @@
                             @toggle-position-marker="$emit('toggle-position-marker', $event)"
                             @toggle-star-variant="$emit('toggle-qtl-star-variant', $event)"
                             @set-reference-variant="$emit('set-reference-variant', $event)"
+                            @update:deselectedGenes="$emit('update:qtlDeselectedGenes', $event)"
                         />
-                        <div
-                            v-if="!qtlViewingPlotRows"
-                            class="vks-associations-plot-status vks-associations-plot-status--inline"
-                        >
-                            No QTL evidence in this {{ viewingRegionWidthLabel }} viewing region.
-                        </div>
-                        <GP2BrowserQtlRegionPlot
-                            v-else
-                            :plot-rows="qtlViewingPlotRows"
-                            :display-height="120"
-                            pan-mode="viewing"
-                            :viewing-center-bp="viewingCenterBp"
-                            :viewing-region-half-width-bp="viewingRegionHalfWidthBp"
-                            :show-legend="false"
-                            :recomb-peak-intervals="recombPeakIntervals"
-                            :region="searchingRegion"
-                            :region-zoom="regionZoom"
-                            :region-shift-bp="regionShiftBp"
-                            :region-view-area="regionViewArea"
-                            :view-region="viewRegion"
-                            :plot-margin="plotMargin"
-                            :shared-canvas-width="stackCanvasWidth"
-                            :plot-markers="plotMarkers"
-                            :utils="utils"
-                            @update:regionShiftBp="$emit('update:regionShiftBp', $event)"
-                            @update:regionViewArea="$emit('update:regionViewArea', $event)"
-                            @update:viewingCenterBp="$emit('update:viewingCenterBp', $event)"
-                            @commit-viewing-region="$emit('commit-viewing-region')"
-                            @pan-end="$emit('pan-end')"
-                            @toggle-position-marker="$emit('toggle-position-marker', $event)"
-                            @toggle-star-variant="$emit('toggle-qtl-star-variant', $event)"
-                            @set-reference-variant="$emit('set-reference-variant', $event)"
-                        />
+                        <template v-if="focusedViewTracksVisible">
+                            <div
+                                v-if="!qtlViewingRowsBeforeDeselection.length"
+                                class="vks-associations-plot-status vks-associations-plot-status--inline"
+                            >
+                                No QTL evidence in this {{ viewingRegionWidthLabel }} viewing region.
+                            </div>
+                            <GP2BrowserQtlRegionPlot
+                                v-else
+                                :plot-rows="qtlViewingPlotRows || []"
+                                :gene-color-map="qtlGeneColorMap"
+                                :color-mode="qtlColorMode"
+                                :ld-loading="ldLoading"
+                                :ld-reference-variant="qtlLdReferenceVariant"
+                                :deselected-genes="qtlDeselectedGenes"
+                                :hovered-legend-gene="hoveredQtlGene"
+                                :display-height="120"
+                                pan-mode="viewing"
+                                :viewing-center-bp="viewingCenterBp"
+                                :viewing-region-half-width-bp="viewingRegionHalfWidthBp"
+                                :show-legend="false"
+                                :recomb-peak-intervals="recombPeakIntervals"
+                                :region="searchingRegion"
+                                :region-zoom="regionZoom"
+                                :region-shift-bp="regionShiftBp"
+                                :region-view-area="regionViewArea"
+                                :view-region="viewRegion"
+                                :plot-margin="plotMargin"
+                                :shared-canvas-width="stackCanvasWidth"
+                                :plot-markers="plotMarkers"
+                                :utils="utils"
+                                @update:regionShiftBp="$emit('update:regionShiftBp', $event)"
+                                @update:regionViewArea="$emit('update:regionViewArea', $event)"
+                                @update:viewingCenterBp="$emit('update:viewingCenterBp', $event)"
+                                @commit-viewing-region="$emit('commit-viewing-region')"
+                                @pan-end="$emit('pan-end')"
+                                @toggle-position-marker="$emit('toggle-position-marker', $event)"
+                                @toggle-star-variant="$emit('toggle-qtl-star-variant', $event)"
+                                @set-reference-variant="$emit('set-reference-variant', $event)"
+                            />
+                        </template>
                     </template>
                 </div>
                 <div v-if="showCredibleSetsSection" class="vks-plot-section">
@@ -428,18 +472,42 @@
                     :class="{ 'is-pinned': genesDockPinned }"
                     :style="genesDockPinned ? genesDockPinnedStyle : null"
                 >
-                    <VariantSifterGenesTrack
+                    <div class="gp2-genes-track-dock-actions">
+                        <button
+                            v-if="focusedViewTracksVisible"
+                            type="button"
+                            class="gp2-genes-track-zoom-out-btn"
+                            aria-label="Zoom out to search region"
+                            title="Zoom out to search region"
+                            @click="$emit('zoom-out')"
+                        >
+                            <b-icon icon="zoom-out" aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            class="gp2-genes-track-collapse-btn"
+                            :class="{ 'is-collapsed': genesTrackCollapsed }"
+                            :aria-label="genesTrackCollapsed ? 'Expand genes track' : 'Collapse genes track'"
+                            :title="genesTrackCollapsed ? 'Expand genes track' : 'Collapse genes track'"
+                            @click="onToggleGenesTrackCollapsed"
+                        >
+                            ^
+                        </button>
+                    </div>
+                    <GP2BrowserGenesTrack
                         :key="genesTrackKey"
                         :genes="genesTrackData"
                         :recomb-peak-intervals="searchingRecombPeakIntervals"
                         :region="searchingRegion"
-                        :view-region="searchingRegion"
+                        :view-region="genesTrackViewRegion"
                         :plot-margin="plotMargin"
                         :region-zoom="0"
                         :shared-canvas-width="stackCanvasWidth"
                         :plot-markers="plotMarkers"
                         :color-by-gene-type="geneTypeColors"
+                        :show-labels="!genesTrackCollapsed"
                         @track-layout="onGenesTrackLayout"
+                        @zoom-to-gene="$emit('zoom-to-gene', $event)"
                     />
                 </div>
             </div>
@@ -454,11 +522,12 @@
 </template>
 
 <script>
-import VariantSifterGenesTrack from "../kpVariantSifter/VariantSifterGenesTrack.vue";
+import GP2BrowserGenesTrack from "./GP2BrowserGenesTrack.vue";
 import VariantSifterCredibleSetsTrack from "../kpVariantSifter/VariantSifterCredibleSetsTrack.vue";
 import VariantSifterAssociationRegionPlot from "../kpVariantSifter/VariantSifterAssociationRegionPlot.vue";
 import GP2BrowserAssociationRegionPlot from "./GP2BrowserAssociationRegionPlot.vue";
 import GP2BrowserQtlRegionPlot from "./GP2BrowserQtlRegionPlot.vue";
+import GP2BrowserGeneScoresPanel from "./GP2BrowserGeneScoresPanel.vue";
 import VariantSifterAnnotationsWorkspaceTrack from "../kpVariantSifter/VariantSifterAnnotationsWorkspaceTrack.vue";
 import VariantSifterV2gTrack from "../kpVariantSifter/VariantSifterV2gTrack.vue";
 import { associationRowsToPlotData } from "../kpVariantSifter/variantSifterAssociationsPlotData.js";
@@ -481,10 +550,7 @@ import {
     buildGeneTypeOptions,
     filterGenesByTypes,
 } from "../kpVariantSifter/variantSifterGenesFilter.js";
-import {
-    buildGeneTypeColorMap,
-    geneColorForGene,
-} from "../kpVariantSifter/variantSifterGenesColors.js";
+import { buildGeneTypeColorMap } from "../kpVariantSifter/variantSifterGenesColors.js";
 import {
     attachPlotResizeObserver,
     computeRecombSignalIntervals,
@@ -512,7 +578,15 @@ import {
     filterQtlRowsByPValueMax,
     restrictQtlRowsToRegion,
 } from "./gp2BrowserQtlApi.js";
-import { qtlRowsToPlotData } from "./gp2BrowserQtlPlotData.js";
+import {
+    GP2_QTL_COLOR_MODE_QTL_GENE,
+    buildGp2QtlGeneColorMap,
+    qtlRowsToPlotData,
+} from "./gp2BrowserQtlPlotData.js";
+import {
+    buildGp2LocusSummaryModel,
+    locusSummarySessionAncestry,
+} from "./gp2BrowserLocusSummaryApi.js";
 import { GP2_VIEWING_REGION_HALF_BP } from "./gp2BrowserViewingRegion.js";
 
 const VIEW_MOVE_SETTLE_MS = 140;
@@ -520,11 +594,12 @@ const VIEW_MOVE_SETTLE_MS = 140;
 export default {
     name: "GP2BrowserAssociationsPlot",
     components: {
-        VariantSifterGenesTrack,
+        GP2BrowserGenesTrack,
         VariantSifterCredibleSetsTrack,
         VariantSifterAssociationRegionPlot,
         GP2BrowserAssociationRegionPlot,
         GP2BrowserQtlRegionPlot,
+        GP2BrowserGeneScoresPanel,
         VariantSifterAnnotationsWorkspaceTrack,
         VariantSifterV2gTrack,
     },
@@ -532,6 +607,9 @@ export default {
         return {
             stackCanvasWidth: null,
             genesTrackHeight: 0,
+            genesTrackCollapsed: false,
+            hoveredQtlGene: null,
+            qtlColorMode: GP2_QTL_COLOR_MODE_QTL_GENE,
             genesDockPinned: false,
             genesDockPinnedStyle: {},
             genesDockPinFrame: null,
@@ -544,6 +622,16 @@ export default {
         rows: {
             type: Array,
             default: () => [],
+        },
+        /** Pre-downsample row count (KP + GWAS-CE) for the section legend. */
+        totalRawCount: {
+            type: Number,
+            default: 0,
+        },
+        /** Row count after load-time downsampling, before any UI filters. */
+        downsampledCount: {
+            type: Number,
+            default: 0,
         },
         selectedAncestries: {
             type: Array,
@@ -605,6 +693,10 @@ export default {
             type: Number,
             default: null,
         },
+        viewingRegionWidthBp: {
+            type: Number,
+            default: 0,
+        },
         plotOverlaysState: {
             type: Object,
             default: () => ({
@@ -643,6 +735,16 @@ export default {
                 selectedGenes: [],
                 pValueMax: "",
                 loadedRegionKey: null,
+            }),
+        },
+        geneScoresState: {
+            type: Object,
+            default: () => ({
+                loading: false,
+                error: null,
+                rows: [],
+                loadedKey: null,
+                visibleFields: [],
             }),
         },
         utils: {
@@ -713,6 +815,14 @@ export default {
             const halfWidthBp = Number(this.viewingRegionHalfWidthBp) || GP2_VIEWING_REGION_HALF_BP;
             return `${Math.round((halfWidthBp * 2) / 1000)} kb`;
         },
+        /** Zoom level "None" (0) hides the focused Associations/QTL viewing tracks. */
+        focusedViewTracksVisible() {
+            return Number(this.viewingRegionWidthBp) > 0;
+        },
+        /** Search-region (overview) track grows to fill the space when the focused view is hidden. */
+        searchingTrackDisplayHeight() {
+            return this.focusedViewTracksVisible ? 24 : 150;
+        },
         primaryAncestry() {
             return primaryAssociationAncestry(this.searchSession);
         },
@@ -722,8 +832,23 @@ export default {
         searchingRegion() {
             return this.activeSearchRegion || this.searchSession?.region || null;
         },
+        /**
+         * Genes track window: the full locus normally, but narrowed to match
+         * the focused Associations/QTL viewing window whenever a Zoom level
+         * other than "None" is selected, so gene positions line up with what
+         * the zoomed dot plots are showing.
+         */
+        genesTrackViewRegion() {
+            if (this.focusedViewTracksVisible && this.viewRegion) {
+                return this.viewRegion;
+            }
+            return this.searchingRegion;
+        },
         searchingRows() {
             return stripZoomRefetchedRows(this.rows);
+        },
+        associationsDownsampleLabel() {
+            return `search region: downsampled from ${this.totalRawCount} to ${this.downsampledCount} — all p≤0.05 kept, p>0.05 kept with probability (1−p)⁹; Zoomed viewing region: raw, un-downsampled`;
         },
         searchingPlotSeries() {
             return buildAssociationPlotSeries({
@@ -739,6 +864,9 @@ export default {
             }));
         },
         viewingPlotSeries() {
+            if (!this.focusedViewTracksVisible) {
+                return [];
+            }
             const view = this.viewRegion;
             return buildAssociationPlotSeries({
                 rows: this.rows,
@@ -835,20 +963,6 @@ export default {
             const genes = Array.isArray(this.genesState?.data) ? this.genesState.data : [];
             return buildGeneTypeColorMap(buildGeneTypeOptions(genes));
         },
-        /** Genes (with exons + color) for the bridge hairline's collapsed exon marks. */
-        bridgeGenesForPlot() {
-            const genes = this.genesTrackData;
-            if (!Array.isArray(genes) || !genes.length) {
-                return [];
-            }
-            return genes
-                .filter((gene) => gene?.gene_name)
-                .map((gene) => ({
-                    name: gene.gene_name,
-                    color: geneColorForGene(gene, this.geneTypeColors),
-                    exons: Array.isArray(gene.exons) ? gene.exons : [],
-                }));
-        },
         hasSelectedCredibleSets() {
             return (this.credibleSetsState?.selectedIds || []).length > 0;
         },
@@ -889,6 +1003,25 @@ export default {
                 this.qtlHasSelection
             );
         },
+        showGeneScoresSection() {
+            return isSectionVisible(this.visibleSectionIds, "gene-scores");
+        },
+        geneScoresModel() {
+            if (!this.showGeneScoresSection) {
+                return null;
+            }
+            const phenotypeName =
+                this.searchSession?.phenotype?.name ||
+                this.searchSession?.phenotype ||
+                null;
+            return buildGp2LocusSummaryModel({
+                geneScoreRows: this.geneScoresState?.rows || [],
+                associationRows: this.rows || [],
+                geneTracks: this.genesState?.data || [],
+                phenotypeName,
+                ancestry: locusSummarySessionAncestry(this.searchSession),
+            });
+        },
         qtlFilteredDownsampledRows() {
             const typeTissueFiltered = filterQtlRows(this.qtlState?.downsampledRows || [], {
                 types: this.qtlState?.selectedTypes || [],
@@ -899,6 +1032,9 @@ export default {
                 this.qtlState?.selectedGenes
             );
             return filterQtlRowsByPValueMax(geneFiltered, this.qtlState?.pValueMax);
+        },
+        qtlDownsampleLabel() {
+            return `search region: downsampled from ${this.qtlFilteredRawRows.length} to ${this.qtlFilteredDownsampledRows.length} — all p≤0.05 kept, p>0.05 kept with probability (1−p)⁹; Zoomed viewing region: raw, un-downsampled`;
         },
         qtlFilteredRawRows() {
             const typeTissueFiltered = filterQtlRows(this.qtlState?.rawRows || [], {
@@ -911,15 +1047,43 @@ export default {
             );
             return filterQtlRowsByPValueMax(geneFiltered, this.qtlState?.pValueMax);
         },
-        /** Compact searching-region overview: downsampled, like Associations. */
+        /**
+         * Stable gene->color map for the currently filtered QTL rows, shared
+         * by the searching and viewing plots so a gene's color matches
+         * between them (and stays stable across filter changes, since it's
+         * built from the full filtered set, not either plot's own subset).
+         */
+        qtlGeneColorMap() {
+            return buildGp2QtlGeneColorMap(this.qtlFilteredRawRows);
+        },
+        /** Genes unchecked in the gene-color legend (opt-out; empty = show all). */
+        qtlDeselectedGenes() {
+            return this.qtlState?.deselectedGenes || [];
+        },
+        qtlLdReferenceVariant() {
+            return this.plotOverlaysState?.refVariant || null;
+        },
+        /**
+         * Compact searching-region overview: downsampled, like Associations.
+         * Passes the full gene set; the plot hides unchecked genes itself so
+         * the y-axis stays stable and hover can preview a gene when all are
+         * unchecked.
+         */
         qtlSearchingPlotRows() {
             return qtlRowsToPlotData(this.qtlFilteredDownsampledRows);
         },
+        /**
+         * Rows for the viewing (zoomed) plot before gene-legend deselection
+         * is applied — used to tell "nothing in this viewing region" apart
+         * from "everything here is deselected", so the gene-legend checkboxes
+         * stay visible (and usable) even when every gene is unchecked.
+         */
+        qtlViewingRowsBeforeDeselection() {
+            return restrictQtlRowsToRegion(this.qtlFilteredRawRows, this.viewRegion);
+        },
         /** 50 kb viewing-region detail plot: raw (undownsampled), like Associations. */
         qtlViewingPlotRows() {
-            return qtlRowsToPlotData(
-                restrictQtlRowsToRegion(this.qtlFilteredRawRows, this.viewRegion)
-            );
+            return qtlRowsToPlotData(this.qtlViewingRowsBeforeDeselection);
         },
         showCredibleSetsSection() {
             return (
@@ -1224,6 +1388,16 @@ export default {
                 this.scheduleGenesDockPinUpdate();
             });
         },
+        onToggleGenesTrackCollapsed() {
+            this.genesTrackCollapsed = !this.genesTrackCollapsed;
+            this.$nextTick(() => {
+                const dockHeight = this.$refs.genesDock?.offsetHeight;
+                if (dockHeight != null) {
+                    this.genesTrackHeight = Number(dockHeight) || 0;
+                }
+                this.scheduleGenesDockPinUpdate();
+            });
+        },
         updateStackCanvasWidth() {
             this.stackCanvasWidth = measureVksPlotStackCanvasWidth(this.$refs.plotStack);
             this.scheduleGenesDockPinUpdate();
@@ -1346,6 +1520,7 @@ export default {
 }
 
 .vks-genes-track-dock {
+    position: relative;
     box-sizing: border-box;
     padding: 0 8px;
     background: rgba(255, 255, 255, 0.85);
@@ -1356,6 +1531,51 @@ export default {
     position: fixed;
     bottom: 0;
     z-index: 6;
+}
+
+.gp2-genes-track-dock-actions {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 7;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.gp2-genes-track-zoom-out-btn,
+.gp2-genes-track-collapse-btn {
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--cfde-blue, #2c5c97);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+    padding: 0;
+}
+
+.gp2-genes-track-zoom-out-btn >>> svg,
+.gp2-genes-track-zoom-out-btn >>> .b-icon {
+    width: 12px;
+    height: 12px;
+    font-size: 12px;
+}
+
+.gp2-genes-track-zoom-out-btn:hover,
+.gp2-genes-track-collapse-btn:hover {
+    background: var(--cfde-blue, #2c5c97);
+    color: #ffffff;
+}
+
+.gp2-genes-track-collapse-btn.is-collapsed {
+    transform: rotate(180deg);
 }
 
 .vks-associations-plot-status,

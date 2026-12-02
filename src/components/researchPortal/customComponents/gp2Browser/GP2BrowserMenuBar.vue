@@ -48,6 +48,10 @@ export default {
             type: Array,
             default: () => [],
         },
+        enableAiSupport: {
+            type: Boolean,
+            default: true,
+        },
     },
     computed: {
         menus() {
@@ -73,6 +77,19 @@ export default {
                       },
                   ];
 
+            const toolsItems = [
+                { id: "genePrioritization", label: "Prioritize genes" },
+                { id: "lociPrioritization", label: "Prioritize loci" },
+                { id: "associatedPhenotypes", label: "Associated phenotypes" },
+                { id: "literatureEvidence", label: "Literature evidence" },
+            ];
+            if (this.enableAiSupport) {
+                toolsItems.push(
+                    { id: "toolsDivider", type: "divider" },
+                    { id: "generateAiSummary", label: "Generate AI summary" }
+                );
+            }
+
             return [
                 {
                     id: "session",
@@ -94,11 +111,7 @@ export default {
                 {
                     id: "tools",
                     label: "Tools",
-                    items: [
-                        { id: "genePrioritization", label: "Gene prioritization" },
-                        { id: "associatedPhenotypes", label: "Associated phenotypes" },
-                        { id: "literatureEvidence", label: "Literature evidence" },
-                    ],
+                    items: toolsItems,
                 },
                 {
                     id: "help",

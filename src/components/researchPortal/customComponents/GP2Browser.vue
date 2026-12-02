@@ -13,6 +13,7 @@
                 </div>
                 <GP2BrowserMenuBar
                     :recent-searches="recentSearches"
+                    :enable-ai-support="enableAiSupport"
                     @action="onMenuAction"
                 />
             </div>
@@ -31,10 +32,15 @@
                 v-if="canvasActive"
                 class="vks-header-controls"
                 :viewing-region-width-bp="viewingRegionWidthBp"
+                :search-region-width-bp="searchRegionWidthBp"
+                :gene-options="zoomGeneOptions"
+                :selected-gene-symbol="zoomSelectedGeneSymbol"
                 :data-table-open="dataTableOpen"
                 :ai-assistant-open="aiAssistantOpen"
                 :settings-open="settingsOpen"
                 @update:viewingRegionWidthBp="onViewingRegionWidthUpdate"
+                @update:selectedGeneSymbol="zoomSelectedGeneSymbol = $event || ''"
+                @zoom-to-gene="onZoomToGene"
                 @update:dataTableOpen="dataTableOpen = $event"
                 @toggle-assistant="aiAssistantOpen = !aiAssistantOpen"
                 @toggle-settings="settingsOpen = !settingsOpen"
@@ -83,12 +89,14 @@
                     :active-search-region="activeRegion"
                     :viewing-center-bp="effectiveViewingCenterBp"
                     :viewing-region-half-width-bp="viewingRegionHalfWidthBp"
+                    :viewing-region-width-bp="viewingRegionWidthBp"
                     :data-table-open="dataTableOpen"
                     :mapping-state="mappingState"
                     :workspace-mapping-filter="workspaceMappingFilter"
                     :associations-state="associationsState"
                     :genes-state="genesState"
                     :qtl-state="qtlState"
+                    :gene-scores-state="geneScoresState"
                     :plot-overlays-state="plotOverlaysState"
                     :plot-markers="plotMarkersState"
                     :credible-sets-state="credibleSetsState"
@@ -103,11 +111,15 @@
                     @update:viewingCenterBp="onViewingCenterBpUpdate"
                     @commit-viewing-region="onCommitViewingRegion"
                     @pan-end="onRegionPanEnd"
+                    @zoom-to-gene="onZoomToGene"
+                    @zoom-out="onZoomOutToSearchRegion"
                     @toggle-position-marker="onTogglePositionMarker"
+                    @toggle-gene-region="onToggleGeneRegionMarker"
                     @toggle-star-variant="onToggleStarVariant"
                     @toggle-qtl-star-variant="onToggleQtlStarVariant"
                     @set-reference-variant="onSetReferenceVariant"
                     @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
+                    @update:qtlDeselectedGenes="onQtlDeselectedGenesUpdate"
                     @update:geSelectedBiosamples="onGeSelectedBiosamplesUpdate"
                     @update:geActiveAnnotation="onGeActiveAnnotationUpdate"
                     @update:geSelectedTissues="onGeSelectedTissuesUpdate"
@@ -126,6 +138,8 @@
                     @close-data-table="dataTableOpen = false"
                     @start-search="onStartSearch"
                     @import-session="openSessionImport"
+                    @open-feature="onWelcomeFeatureOpen"
+                    @open-pubmed-hits="onOpenGenePubmedHits"
                 />
                 <GP2BrowserAiAssistantPanel
                     :open="aiAssistantOpen"
@@ -139,6 +153,7 @@
                     :step-states="assistantState.stepStates"
                     :cs2ct-star-prompt="assistantState.cs2ctStarPrompt"
                     :understudied-star-prompt="assistantState.understudiedStarPrompt"
+                    :action-catalog-sections="assistantActionCatalogSections"
                     :panel-style="assistantPanelStyle"
                     @close="aiAssistantOpen = false"
                     @update:activeTab="onAssistantActiveTabUpdate"
@@ -166,6 +181,7 @@
                     :credible-set-pill-colors="credibleSetPillColors"
                     :genes-state="genesState"
                     :qtl-state="qtlState"
+                    :gene-scores-state="geneScoresState"
                     :global-enrichment-state="globalEnrichmentState"
                     :v2g-state="v2gState"
                     :s2g-state="s2gState"
@@ -190,6 +206,7 @@
                     @update:qtlSelectedGenes="onQtlSelectedGenesUpdate"
                     @update:qtlPValueMax="onQtlPValueMaxUpdate"
                     @toggle-qtl-star-variant="onToggleQtlStarVariant"
+                    @update:geneScoresVisibleFields="onGeneScoresVisibleFieldsUpdate"
                     @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
                     @update:geEnabledMutedAnnotationTissues="
                         onGeEnabledMutedAnnotationTissuesUpdate
@@ -246,20 +263,44 @@
             :resolve-host-for-index="bioIndexHostFor"
             :tool-name="'GP2 Browser'"
             :suggest-actions-after-user-action="suggestActionsAfterUserAction"
+            :enable-ai-support="enableAiSupport"
             :refetch-associations-on-zoom="refetchAssociationsOnZoom"
+            :qtl-load-with-search="qtlLoadWithSearch"
+            :qtl-default-type="qtlDefaultType"
+            :qtl-default-tissue="qtlDefaultTissue"
             @close="settingsOpen = false"
             @update:visibleSectionIds="onVisibleSectionIdsUpdate"
             @update:projectId="onProjectIdUpdate"
             @update:suggestActionsAfterUserAction="onSuggestActionsAfterUserActionUpdate"
+            @update:enableAiSupport="onEnableAiSupportUpdate"
             @update:refetchAssociationsOnZoom="onRefetchAssociationsOnZoomUpdate"
+            @update:qtlLoadWithSearch="onQtlLoadWithSearchUpdate"
+            @update:qtlDefaultType="onQtlDefaultTypeUpdate"
+            @update:qtlDefaultTissue="onQtlDefaultTissueUpdate"
         />
 
         <GP2BrowserResearchModal
             :panel-id="activeResearchPanelId"
             :utils-box="utilsBox"
             :search-region="activeRegion"
+            :literature-evidence-state="literatureEvidenceState"
+            :ai-summary-message="lastAiSummaryMessage"
+            :enable-ai-support="enableAiSupport"
+            :region-label="literatureEvidenceRegionLabel"
             @close="activeResearchPanelId = null"
             @navigate-region="onGenePrioritizationNavigateRegion"
+            @load-more-literature-evidence="loadMoreLiteratureEvidence"
+            @find-literature-evidence="rerunLiteratureEvidenceSkipSummary"
+            @open-pubmed-hits="onOpenGenePubmedHits"
+        />
+
+        <GP2BrowserGenePubmedHitsModal
+            :open="genePubmedHitsOpen"
+            :gene="genePubmedHitsGene"
+            :phenotype="searchSession?.phenotype || null"
+            :hit-count="genePubmedHitsCount"
+            @close="closeGenePubmedHits"
+            @run-literature-evidence="onGenePubmedHitsRunLiteratureEvidence"
         />
     </div>
 </template>
@@ -270,6 +311,7 @@ import { BootstrapVue, BootstrapVueIcons } from "bootstrap-vue";
 
 import GP2BrowserMenuBar from "./gp2Browser/GP2BrowserMenuBar.vue";
 import GP2BrowserResearchModal from "./gp2Browser/GP2BrowserResearchModal.vue";
+import GP2BrowserGenePubmedHitsModal from "./gp2Browser/GP2BrowserGenePubmedHitsModal.vue";
 import GP2BrowserSectionDrawers from "./gp2Browser/GP2BrowserSectionDrawers.vue";
 import GP2BrowserCanvas from "./gp2Browser/GP2BrowserCanvas.vue";
 import GP2BrowserViewportControls from "./gp2Browser/GP2BrowserViewportControls.vue";
@@ -283,10 +325,18 @@ import {
     gp2NormalizeVisibleSectionIds,
 } from "./gp2Browser/gp2BrowserSections.js";
 import {
+    GP2_QTL_TISSUE_OPTIONS,
+    GP2_QTL_TYPE_OPTIONS,
     fetchGp2QtlAssociations,
     gp2QtlLoadKey,
 } from "./gp2Browser/gp2BrowserQtlApi.js";
 import { gp2GenePrioritizationRowRegion } from "./gp2Browser/gp2BrowserGenePrioritizationApi.js";
+import { resolveGp2GeneOrVariantToRegion } from "./gp2Browser/gp2BrowserGenesAndRecomb.js";
+import {
+    fetchGp2LocusSummaryGeneScores,
+    gp2GeneScoresLoadKey,
+    normalizeGp2GeneScoreVisibleFields,
+} from "./gp2Browser/gp2BrowserLocusSummaryApi.js";
 import GP2BrowserSessionParamBubbles from "./gp2Browser/GP2BrowserSessionParamBubbles.vue";
 import VariantSifterWorkspaceGuide from "./kpVariantSifter/VariantSifterWorkspaceGuide.vue";
 import VariantSifterExportSessionModal from "./kpVariantSifter/VariantSifterExportSessionModal.vue";
@@ -306,12 +356,16 @@ import {
     probeAncestryAssociationAvailability,
     fetchGlobalAssociations,
 } from "./kpVariantSifter/variantSifterAssociationsApi.js";
-import { formatAssociationRows } from "./kpVariantSifter/variantSifterAssociationsTable.js";
 import {
     downsampleAssociationRowsOnLoad,
     mergeZoomedAssociationRows,
     stripZoomRefetchedRows,
 } from "./gp2Browser/gp2BrowserAssociationsDownsample.js";
+import {
+    fetchGp2AssociationsWithCount,
+    fetchGp2GwasCeAssociationsWithCount,
+    formatGp2AssociationRows,
+} from "./gp2Browser/gp2BrowserAssociationsApi.js";
 import { createFiltersIndex, applyAssociationsFilters } from "./kpVariantSifter/variantSifterAssociationsFilters.js";
 import {
     GP2_GENOME_BUILD,
@@ -324,15 +378,19 @@ import {
     rowToLdVariant,
 } from "./gp2Browser/gp2BrowserLdServer.js";
 import {
+    GP2_MAX_ACTIVE_REGION_WIDTH_BP,
     GP2_VIEWING_REGION_WIDTH_BP,
     clampViewingCenterBp,
+    computeGeneZoomWindow,
     computeGp2ViewingRegion,
     extractVariantPositionBp,
+    shouldRefetchFullAssociationsForZoomWidth,
 } from "./gp2Browser/gp2BrowserViewingRegion.js";
 import {
     emptyPlotMarkersState,
     createStarredVariant,
     isVariantStarred,
+    toggleGeneRegionMarker,
     togglePositionMarker,
     toggleStarredVariant,
 } from "./kpVariantSifter/variantSifterPlotMarkers.js";
@@ -369,8 +427,6 @@ import {
     resolveZoomOutLimitRegion,
     trimRecombData,
     unionGenomicRegions,
-    activeRegionTrimmedMessage,
-    ensureRegionWithinActiveDataLimit,
 } from "./kpVariantSifter/variantSifterRegionPan.js";
 import {
     fetchGp2GenesTrackData as fetchGenesTrackData,
@@ -478,10 +534,30 @@ import {
     replacePendingAssistantEntry,
     clearAssistantResultEntries,
 } from "./kpVariantSifter/variantSifterAssistantConversation.js";
+import { matchVksAssistantRequest } from "./kpVariantSifter/variantSifterAssistantActionCatalog.js";
 import {
-    findAssistantAction,
-    matchVksAssistantRequest,
-} from "./kpVariantSifter/variantSifterAssistantActionCatalog.js";
+    GP2_AI_SUMMARY_ACTION_ID,
+    GP2_ASSISTANT_ACTION_CATALOG_SECTIONS,
+    GP2_LITERATURE_EVIDENCE_ACTION_ID,
+    gp2FindAssistantAction,
+} from "./gp2Browser/gp2BrowserAssistantActionCatalog.js";
+import {
+    fetchGp2AiSummary,
+    formatGp2AiSummaryMessage,
+} from "./gp2Browser/gp2BrowserAiSummary.js";
+import {
+    buildGp2SessionExtras,
+    restoreGp2SessionExtras,
+} from "./gp2Browser/gp2BrowserSessionExtras.js";
+import {
+    GP2_LITERATURE_INITIAL_LIMIT,
+    GP2_LITERATURE_RESULT_LIMIT,
+    attachGp2GeneScorePubmedHits,
+    extractGp2LiteratureKnowledgeGraph,
+    fetchGp2LiteraturePapers,
+    fetchGp2LiteraturePapersPage,
+    synthesizeGp2LiteratureFindings,
+} from "./gp2Browser/gp2BrowserLiteratureEvidence.js";
 import {
     fetchCredibleSetsList,
     fetchCredibleSetsListForAncestries,
@@ -524,12 +600,6 @@ import {
 } from "./kpVariantSifter/variantSifterRegionLoadProgress.js";
 import "./kpVariantSifter/vksSharedStyles.css";
 
-/**
- * GP2 Browser-only override: disables the shared Variant Sifter active-region
- * width cap (500 kb) without changing the default for Variant Sifter itself.
- */
-const GP2_MAX_ACTIVE_REGION_WIDTH_BP = Infinity;
-
 const GP2_REGION_LOAD_STEP_CATALOG = [
     { id: "associations", label: "Association data" },
     { id: "genes", label: "Genes track" },
@@ -566,6 +636,8 @@ function emptyAssociationsState() {
         error: null,
         ldError: null,
         rows: [],
+        /** Pre-downsample row count (KP + GWAS-CE), for the "downsampled from X to Y" legend. */
+        totalRawCount: 0,
         index: null,
         query: null,
         filtersIndex: createFiltersIndex(),
@@ -609,8 +681,73 @@ function emptyQtlState(previous = {}) {
         selectedGenes: Array.isArray(previous.selectedGenes)
             ? previous.selectedGenes.slice()
             : [],
+        deselectedGenes: Array.isArray(previous.deselectedGenes)
+            ? previous.deselectedGenes.slice()
+            : [],
         pValueMax: previous.pValueMax != null ? String(previous.pValueMax) : "",
         loadedRegionKey: null,
+    };
+}
+
+function emptyGeneScoresState(previous = {}) {
+    return {
+        loading: false,
+        error: null,
+        rows: [],
+        loadedKey: null,
+        visibleFields: normalizeGp2GeneScoreVisibleFields(
+            previous.visibleFields
+        ),
+    };
+}
+
+/**
+ * All of claims/excerpts/gaps/papers accumulate into one continuous pool
+ * across "Show next 15" pages (not kept as separate per-page batches):
+ * excerpt numbers keep counting up so a claim's footnote always points at a
+ * globally unique excerpt, regardless of which page it was found on.
+ */
+function emptyLiteratureEvidenceState() {
+    return {
+        loading: false,
+        loaded: false,
+        error: null,
+        /** Short live status for the LE modal / panel (PubMed → synthesis → KG). */
+        progressLabel: null,
+        phenotype: null,
+        query: null,
+        genesSearched: [],
+        /** Lead (and only) variant terms used when AI support is off. */
+        variantsSearched: [],
+        /** Terms marked in AI-off paper abstracts (genes, lead, phenotype). */
+        highlightTerms: [],
+        /** { total, byEntity: [{ term, kind, count }] } PubMed hit counts. */
+        pubmedHits: { total: null, byEntity: [] },
+        /** Whether this LE run used the AI synthesis/KG path. */
+        aiSupport: false,
+        /** Each: { gene, reasons: string[] } — why this gene was searched. */
+        geneReasons: [],
+        /** Bullet strings of structured locus findings from the digest. */
+        digestFindings: [],
+        usedLocusDigest: false,
+        locusDigest: null,
+        papers: [],
+        synthesizing: false,
+        synthesisError: null,
+        /** Each claim: { text, excerptNumbers }. */
+        claims: [],
+        /** Each excerpt: { number, pmid, quote } — a verified verbatim quote from `papers`. */
+        excerpts: [],
+        /** Each gap: { text, excerptNumbers }. */
+        gaps: [],
+        /** Variant/gene/mechanism/phenotype graph from a second LLM pass over claims. */
+        kg: null,
+        kgLoading: false,
+        kgError: null,
+        loadingMore: false,
+        loadMoreError: null,
+        /** The last "Show next 15" page came back with zero new papers. */
+        exhausted: false,
     };
 }
 
@@ -674,6 +811,7 @@ export default Vue.component("gp2-browser", {
     components: {
         GP2BrowserMenuBar,
         GP2BrowserResearchModal,
+        GP2BrowserGenePubmedHitsModal,
         GP2BrowserSectionDrawers,
         GP2BrowserCanvas,
         GP2BrowserViewportControls,
@@ -689,8 +827,20 @@ export default Vue.component("gp2-browser", {
             sections: GP2_BROWSER_SECTIONS,
             visibleSectionIds: gp2DefaultVisibleSectionIds(),
             settingsOpen: false,
+            genePubmedHitsOpen: false,
+            genePubmedHitsGene: "",
+            genePubmedHitsCount: null,
             suggestActionsAfterUserAction: false,
+            /** When false, LE is papers-only (Gene scores + lead); AI summary/KG off. */
+            enableAiSupport: true,
             refetchAssociationsOnZoom: true,
+            /**
+             * When true and QTL evidences is visible, apply Default type/tissue
+             * on search (and mid-session toggle) and load QTL associations.
+             */
+            qtlLoadWithSearch: true,
+            qtlDefaultType: GP2_QTL_TYPE_OPTIONS[0] || "eQTL",
+            qtlDefaultTissue: GP2_QTL_TISSUE_OPTIONS[0] || "Cortex",
             canvasActive: false,
             welcomeOpen: true,
             searchSession: null,
@@ -702,7 +852,11 @@ export default Vue.component("gp2-browser", {
             regionViewArea: 0,
             regionShiftBp: 0,
             viewingCenterBp: null,
-            viewingRegionWidthBp: GP2_VIEWING_REGION_WIDTH_BP,
+            // 0 = "None": focused viewing tracks start hidden until the user
+            // picks a zoom level.
+            viewingRegionWidthBp: 0,
+            /** Gene symbol selected in the Zoom panel (informational; zoom applies immediately). */
+            zoomSelectedGeneSymbol: "",
             dataRegion: null,
             regionLoadProgress: emptyRegionLoadProgress(),
             regionLoadDismissTimer: null,
@@ -721,6 +875,8 @@ export default Vue.component("gp2-browser", {
             genesState: emptyGenesState(),
             qtlState: emptyQtlState(),
             qtlRequestToken: 0,
+            geneScoresState: emptyGeneScoresState(),
+            geneScoresRequestToken: 0,
             plotOverlaysState: emptyPlotOverlaysState(),
             plotMarkersState: emptyPlotMarkersState(),
             credibleSetsState: emptyCredibleSetsState(),
@@ -749,6 +905,13 @@ export default Vue.component("gp2-browser", {
             exportSessionBusy: false,
             workspaceGuideOpen: false,
             activeResearchPanelId: null,
+            literatureEvidenceState: emptyLiteratureEvidenceState(),
+            /** When LE was started from the assistant action, stream step messages there. */
+            literatureEvidenceReportAssistant: false,
+            literatureEvidenceAssistantStepId: null,
+            literatureEvidenceActionToken: 0,
+            /** Last successful AI-summary prose for this search (shown in LE Summary digest). */
+            lastAiSummaryMessage: null,
             chromePinned: false,
             headerHeightPx: 53,
             assistantPanelTopPx: 53,
@@ -786,6 +949,33 @@ export default Vue.component("gp2-browser", {
                 isSectionVisible(this.visibleSectionIds, section.id)
             );
         },
+        assistantActionCatalogSections() {
+            if (this.enableAiSupport) {
+                return GP2_ASSISTANT_ACTION_CATALOG_SECTIONS;
+            }
+            return GP2_ASSISTANT_ACTION_CATALOG_SECTIONS.map((section) => ({
+                ...section,
+                groups: (section.groups || [])
+                    .filter((group) => group.group !== "AI summary")
+                    .map((group) => {
+                        if (group.group !== "Literature evidence") {
+                            return group;
+                        }
+                        return {
+                            ...group,
+                            actions: (group.actions || []).map((action) =>
+                                action.id === GP2_LITERATURE_EVIDENCE_ACTION_ID
+                                    ? {
+                                          ...action,
+                                          description:
+                                              "Search PubMed using Gene scores genes and the lead variant, then list papers with those terms highlighted in abstracts (AI support is off).",
+                                      }
+                                    : action
+                            ),
+                        };
+                    }),
+            }));
+        },
         exportSessionDefaultFilename() {
             if (!this.searchSession) {
                 return "vks-session-export.json";
@@ -793,6 +983,16 @@ export default Vue.component("gp2-browser", {
             return buildSessionExportFilename(this.searchSession, {
                 projectId: this.projectId,
             });
+        },
+        literatureEvidenceRegionLabel() {
+            if (!this.searchSession) {
+                return null;
+            }
+            return (
+                this.searchSession.regionLabel ||
+                formatRegion(this.searchSession.region) ||
+                null
+            );
         },
         exportSessionSummary() {
             const rows = this.associationsState?.rows?.length || 0;
@@ -833,6 +1033,14 @@ export default Vue.component("gp2-browser", {
             }
             if (hasS2gTrackData(this.s2gState)) {
                 parts.push("SNP 2 gene links");
+            }
+            const geneScoreCount = this.geneScoresState?.rows?.length || 0;
+            if (geneScoreCount > 0) {
+                parts.push(
+                    `${geneScoreCount.toLocaleString()} gene score row${
+                        geneScoreCount === 1 ? "" : "s"
+                    }`
+                );
             }
             return parts.join(" · ");
         },
@@ -875,6 +1083,40 @@ export default Vue.component("gp2-browser", {
                 this.regionShiftBp,
                 this.regionZoomOut,
                 this.zoomOutLimitRegion
+            );
+        },
+        searchRegionWidthBp() {
+            const region = this.activeRegion || this.searchSession?.region;
+            if (!region) {
+                return 0;
+            }
+            const start = Number(region.start);
+            const end = Number(region.end);
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+                return 0;
+            }
+            return Math.round(end - start);
+        },
+        zoomGeneOptions() {
+            const rows = Array.isArray(this.genesState?.data) ? this.genesState.data : [];
+            const bySymbol = new Map();
+            rows.forEach((gene) => {
+                const symbol = String(gene?.gene_name || gene?.gene || "").trim();
+                const start = Number(gene?.start);
+                const end = Number(gene?.end);
+                if (
+                    !symbol ||
+                    !Number.isFinite(start) ||
+                    !Number.isFinite(end) ||
+                    end <= start ||
+                    bySymbol.has(symbol)
+                ) {
+                    return;
+                }
+                bySymbol.set(symbol, { symbol, start, end });
+            });
+            return Array.from(bySymbol.values()).sort((left, right) =>
+                left.symbol.localeCompare(right.symbol)
             );
         },
         viewingRegionHalfWidthBp() {
@@ -955,12 +1197,20 @@ export default Vue.component("gp2-browser", {
                 this.updateChromePin();
             });
         },
+        activeResearchPanelId(panelId) {
+            if (panelId === "literatureEvidence") {
+                this.loadLiteratureEvidence();
+            }
+        },
     },
     methods: {
         bioIndexHostFor(index) {
+            const name = String(index || "");
+            // Default project only: associations + ancestry probes/loads use GP2 BioIndex.
+            // Other projects (e.g. GIANT, GWAS-CE) keep resolveProjectBioIndexHost.
             if (
-                (!this.projectId || this.projectId === VKS_PROJECT_DEFAULT_ID) &&
-                String(index || "") === "associations"
+                normalizeProjectId(this.projectId) === VKS_PROJECT_DEFAULT_ID &&
+                (name === "associations" || name === "ancestry-associations")
             ) {
                 return GP2_ASSOCIATIONS_BIOINDEX_HOST;
             }
@@ -977,22 +1227,23 @@ export default Vue.component("gp2-browser", {
         async fetchFormattedGwasCeAssociationRows(
             session,
             region = null,
-            { downsample = true } = {}
+            { downsample = true, withCount = false } = {}
         ) {
             if (!isGwasCeProject(this.projectId) || !resolveGwasCeToken(session)) {
-                return [];
+                return withCount ? { rows: [], rawCount: 0 } : [];
             }
             try {
-                const result = await fetchGwasCeAssociations(
-                    region ? { ...session, region } : session,
-                    { downsample }
-                );
-                return formatAssociationRows(result.rows, session, {
+                const targetSession = region ? { ...session, region } : session;
+                const result = withCount
+                    ? await fetchGp2GwasCeAssociationsWithCount(targetSession)
+                    : await fetchGwasCeAssociations(targetSession, { downsample });
+                const rows = formatGp2AssociationRows(result.rows, session, {
                     project: VKS_ASSOCIATION_PROJECT_GWAS_CE,
                 });
+                return withCount ? { rows, rawCount: result.rawCount || 0 } : rows;
             } catch (error) {
                 console.warn("GP2 Browser GWAS-CE associations load failed", error);
-                return [];
+                return withCount ? { rows: [], rawCount: 0 } : [];
             }
         },
         /**
@@ -1220,6 +1471,26 @@ export default Vue.component("gp2-browser", {
         onToggleDrawer(sectionId) {
             this.openDrawerId = this.openDrawerId === sectionId ? null : sectionId;
         },
+        onOpenGenePubmedHits({ gene, hitCount } = {}) {
+            const nextGene = String(gene || "").trim();
+            if (!nextGene) {
+                return;
+            }
+            this.genePubmedHitsGene = nextGene;
+            this.genePubmedHitsCount = Number.isFinite(Number(hitCount))
+                ? Number(hitCount)
+                : null;
+            this.genePubmedHitsOpen = true;
+        },
+        closeGenePubmedHits() {
+            this.genePubmedHitsOpen = false;
+            this.genePubmedHitsGene = "";
+            this.genePubmedHitsCount = null;
+        },
+        onGenePubmedHitsRunLiteratureEvidence() {
+            this.closeGenePubmedHits();
+            this.onMenuAction({ action: "literatureEvidence" });
+        },
         onQtlSelectedTypesUpdate(types) {
             this.qtlState = {
                 ...this.qtlState,
@@ -1247,16 +1518,35 @@ export default Vue.component("gp2-browser", {
             };
         },
         /**
-         * QTL data is deliberately NOT preloaded with the rest of the
-         * searching-region sections — fetching `qtl-associations` for every
-         * type/tissue combination up front doesn't scale as more types and
-         * tissues are added. Instead, loading only starts once the user has
-         * checked at least one type and one tissue in the QTL evidences
-         * drawer, and only if the current searching region isn't already
-         * loaded or loading.
+         * Apply Settings → QTL Default type/tissue to the drawer selection.
+         * Only when "Load data with search" is on and QTL evidences is visible.
+         */
+        applyQtlSearchDefaults() {
+            if (!this.qtlLoadWithSearch || !this.isSectionChecked("qtl-evidences")) {
+                return false;
+            }
+            const type = String(this.qtlDefaultType || "").trim();
+            const tissue = String(this.qtlDefaultTissue || "").trim();
+            if (!type || !tissue) {
+                return false;
+            }
+            this.qtlState = {
+                ...this.qtlState,
+                selectedTypes: [type],
+                selectedTissues: [tissue],
+            };
+            return true;
+        },
+        /**
+         * QTL associations load when type+tissue are selected (drawer or
+         * Settings auto-load defaults) and QTL evidences is visible. Raw rows
+         * cover the whole searching region; the drawer/plot filter client-side.
          */
         maybeLoadQtlEvidences() {
             if (!this.searchSession?.region) {
+                return;
+            }
+            if (!this.isSectionChecked("qtl-evidences")) {
                 return;
             }
             const hasSelection =
@@ -1367,27 +1657,88 @@ export default Vue.component("gp2-browser", {
                 return;
             }
             this.viewingCenterBp = clamped;
-            if (this.refetchAssociationsOnZoom) {
+            if (
+                this.refetchAssociationsOnZoom &&
+                shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+            ) {
                 this.scheduleZoomedAssociationsRefetch(180);
             }
         },
         onCommitViewingRegion() {
-            if (this.refetchAssociationsOnZoom) {
+            if (
+                this.refetchAssociationsOnZoom &&
+                shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+            ) {
                 this.scheduleZoomedAssociationsRefetch(0);
             }
         },
         onViewingRegionWidthUpdate(nextWidthBp) {
-            const width = Number(nextWidthBp);
-            if (!Number.isFinite(width) || width <= 0) {
+            let width = Number(nextWidthBp);
+            if (!Number.isFinite(width) || width < 0) {
                 return;
             }
+            const searchWidth = this.searchRegionWidthBp;
+            if (width > 0 && searchWidth > 0 && width >= searchWidth) {
+                // Full search span is equivalent to no focused zoom.
+                width = 0;
+            }
+            const prev = this.viewingRegionWidthBp;
             this.viewingRegionWidthBp = width;
+            if (width <= 0) {
+                this.zoomSelectedGeneSymbol = "";
+            }
+            this.applyZoomWidthDataRule(width, { previousWidth: prev });
+        },
+        /**
+         * ≤100 kb focused window → full association refetch for viewRegion;
+         * None or >100 kb → keep downsampled search-region rows.
+         */
+        applyZoomWidthDataRule(widthBp, { previousWidth = null } = {}) {
+            if (shouldRefetchFullAssociationsForZoomWidth(widthBp)) {
+                this.scheduleZoomedAssociationsRefetch(180);
+                return;
+            }
+            if (this.zoomViewAreaRefetchTimer) {
+                clearTimeout(this.zoomViewAreaRefetchTimer);
+                this.zoomViewAreaRefetchTimer = null;
+            }
+            this.zoomAssociationsRequestToken += 1;
+            this.lastZoomedAssociationsRegion = null;
+            if (
+                shouldRefetchFullAssociationsForZoomWidth(previousWidth) ||
+                Number(widthBp) <= 0
+            ) {
+                this.restoreZoom0AssociationRows();
+            }
+        },
+        onZoomToGene(payload) {
+            const searchRegion = this.activeRegion || this.searchSession?.region;
+            const gene = {
+                start: payload?.start,
+                end: payload?.end,
+            };
+            const window = computeGeneZoomWindow(gene, searchRegion);
+            if (!window) {
+                return;
+            }
+            this.zoomSelectedGeneSymbol = String(payload?.gene || "").trim();
+            this.viewingCenterBp = window.centerBp;
+            const prev = this.viewingRegionWidthBp;
+            this.viewingRegionWidthBp = window.widthBp;
+            this.applyZoomWidthDataRule(window.widthBp, { previousWidth: prev });
+        },
+        onZoomOutToSearchRegion() {
+            this.onViewingRegionWidthUpdate(0);
         },
         onRegionViewAreaUpdate(nextViewArea) {
             const clamped = clampRegionViewArea(nextViewArea);
             const changed = clamped !== this.regionViewArea;
             this.regionViewArea = clamped;
-            if (changed && this.refetchAssociationsOnZoom) {
+            if (
+                changed &&
+                this.refetchAssociationsOnZoom &&
+                shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+            ) {
                 this.scheduleZoomedAssociationsRefetch(180);
             }
         },
@@ -1411,6 +1762,8 @@ export default Vue.component("gp2-browser", {
             this.regionViewArea = 0;
             this.regionShiftBp = 0;
             this.viewingCenterBp = null;
+            this.viewingRegionWidthBp = 0;
+            this.zoomSelectedGeneSymbol = "";
             this.restoreZoom0AssociationRows();
             if (this.searchSession?.region) {
                 this.applyDataRegion(this.activeRegion);
@@ -1442,6 +1795,7 @@ export default Vue.component("gp2-browser", {
             // gap-filled incrementally — just refetch the (now wider) region
             // in one shot if a type+tissue selection is already active.
             this.maybeLoadQtlEvidences();
+            this.maybeLoadGeneScores();
 
             const hadZoomOut = this.regionZoomOut > 0;
             const hadPanPendingReset = this.pendingPanSliderReset;
@@ -1503,9 +1857,13 @@ export default Vue.component("gp2-browser", {
                 !this.refetchAssociationsOnZoom ||
                 !this.searchSession?.region ||
                 !this.viewRegion ||
-                !this.isSectionChecked("associations")
+                !this.isSectionChecked("associations") ||
+                !shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
             ) {
-                if (!this.refetchAssociationsOnZoom) {
+                if (
+                    !this.refetchAssociationsOnZoom ||
+                    !shouldRefetchFullAssociationsForZoomWidth(this.viewingRegionWidthBp)
+                ) {
                     this.restoreZoom0AssociationRows();
                 }
                 return;
@@ -1534,7 +1892,7 @@ export default Vue.component("gp2-browser", {
                     if (token !== this.zoomAssociationsRequestToken) {
                         return;
                     }
-                    zoomedRows = formatAssociationRows(primaryResult.rows, zoomSession, {
+                    zoomedRows = formatGp2AssociationRows(primaryResult.rows, zoomSession, {
                         project: VKS_ASSOCIATION_PROJECT_KP,
                     });
                 }
@@ -1573,7 +1931,7 @@ export default Vue.component("gp2-browser", {
                             this.projectId,
                             { downsample: false }
                         );
-                        const ancestryRows = formatAssociationRows(
+                        const ancestryRows = formatGp2AssociationRows(
                             ancestryResult.rows,
                             ancestrySession,
                             { project: VKS_ASSOCIATION_PROJECT_KP }
@@ -1616,7 +1974,7 @@ export default Vue.component("gp2-browser", {
                             this.projectId,
                             { downsample: false }
                         );
-                        const phenotypeRows = formatAssociationRows(
+                        const phenotypeRows = formatGp2AssociationRows(
                             phenotypeResult.rows,
                             phenotypeSession,
                             { project: VKS_ASSOCIATION_PROJECT_KP }
@@ -1655,7 +2013,7 @@ export default Vue.component("gp2-browser", {
                                 this.projectId,
                                 { downsample: false }
                             );
-                            const ancestryRows = formatAssociationRows(
+                            const ancestryRows = formatGp2AssociationRows(
                                 ancestryResult.rows,
                                 ancestrySession,
                                 { project: VKS_ASSOCIATION_PROJECT_KP }
@@ -1709,6 +2067,15 @@ export default Vue.component("gp2-browser", {
                     this.plotMarkersState.positionMarkers,
                     position,
                     viewRegion
+                ),
+            };
+        },
+        onToggleGeneRegionMarker(gene) {
+            this.plotMarkersState = {
+                ...this.plotMarkersState,
+                geneRegionMarkers: toggleGeneRegionMarker(
+                    this.plotMarkersState.geneRegionMarkers,
+                    gene
                 ),
             };
         },
@@ -2091,7 +2458,7 @@ export default Vue.component("gp2-browser", {
 
                     try {
                         const result = await fetchAssociations(gapSession, associationsHost, this.projectId);
-                        const formattedRows = formatAssociationRows(result.rows, gapSession, {
+                        const formattedRows = formatGp2AssociationRows(result.rows, gapSession, {
                             project: VKS_ASSOCIATION_PROJECT_KP,
                         });
                         if (formattedRows.length) {
@@ -2134,7 +2501,7 @@ export default Vue.component("gp2-browser", {
                                     associationsHost,
                                     this.projectId
                                 );
-                                const ancestryRows = formatAssociationRows(
+                                const ancestryRows = formatGp2AssociationRows(
                                     ancestryResult.rows,
                                     ancestrySession,
                                     { project: VKS_ASSOCIATION_PROJECT_KP }
@@ -2188,7 +2555,7 @@ export default Vue.component("gp2-browser", {
                                     associationsHost,
                                     this.projectId
                                 );
-                                const phenotypeRows = formatAssociationRows(
+                                const phenotypeRows = formatGp2AssociationRows(
                                     phenotypeResult.rows,
                                     phenotypeSession,
                                     { project: VKS_ASSOCIATION_PROJECT_KP }
@@ -2238,7 +2605,7 @@ export default Vue.component("gp2-browser", {
                                         associationsHost,
                                         this.projectId
                                     );
-                                    const ancestryRows = formatAssociationRows(
+                                    const ancestryRows = formatGp2AssociationRows(
                                         ancestryResult.rows,
                                         ancestrySession,
                                         { project: VKS_ASSOCIATION_PROJECT_KP }
@@ -2537,11 +2904,7 @@ export default Vue.component("gp2-browser", {
                 }
             }
         },
-        onGenePrioritizationNavigateRegion(row) {
-            const region = gp2GenePrioritizationRowRegion(row);
-            if (!region) {
-                return;
-            }
+        async onGenePrioritizationNavigateRegion(targetOrRow) {
             const phenotype =
                 this.searchSession?.phenotype ||
                 projectPhenotypes(this.projectId, GP2_BROWSER_PHENOTYPES)[0];
@@ -2549,6 +2912,59 @@ export default Vue.component("gp2-browser", {
                 return;
             }
             const ancestry = this.searchSession?.ancestry ?? null;
+            const geneOrVariantQuery = String(
+                targetOrRow?.geneOrVariantQuery || ""
+            ).trim();
+
+            // Gene prioritization Gene link: pass the symbol as the region
+            // query and let the browser resolve it (same path as welcome search).
+            if (geneOrVariantQuery) {
+                if (!this.utilsBox?.regionUtils) {
+                    return;
+                }
+                const region = await resolveGp2GeneOrVariantToRegion(
+                    geneOrVariantQuery,
+                    this.utilsBox.regionUtils,
+                    this.searchSession?.regionExpandBp ?? null,
+                    this.bioIndexHostFor("gene") || null
+                );
+                if (!region) {
+                    window.alert(
+                        `Could not resolve gene "${geneOrVariantQuery}" to a genomic region.`
+                    );
+                    return;
+                }
+                this.activeResearchPanelId = null;
+                this.onStartSearch({
+                    phenotype,
+                    ancestry,
+                    region,
+                    regionLabel: formatRegion(region),
+                    geneOrVariantQuery,
+                    regionExpandBp: this.searchSession?.regionExpandBp ?? null,
+                });
+                return;
+            }
+
+            // Locus link (or legacy scoring row): navigate with locus coords.
+            const region =
+                targetOrRow &&
+                targetOrRow.chr != null &&
+                targetOrRow.start != null &&
+                targetOrRow.end != null
+                    ? {
+                          chr: String(targetOrRow.chr),
+                          start: Number(targetOrRow.start),
+                          end: Number(targetOrRow.end),
+                      }
+                    : gp2GenePrioritizationRowRegion(targetOrRow);
+            if (
+                !region ||
+                !Number.isFinite(region.start) ||
+                !Number.isFinite(region.end)
+            ) {
+                return;
+            }
             this.activeResearchPanelId = null;
             this.onStartSearch({
                 phenotype,
@@ -2556,6 +2972,16 @@ export default Vue.component("gp2-browser", {
                 region,
                 regionLabel: formatRegion(region),
             });
+        },
+        onWelcomeFeatureOpen(payload) {
+            const action = payload?.action;
+            if (
+                action === "genePrioritization" ||
+                action === "lociPrioritization" ||
+                action === "associatedPhenotypes"
+            ) {
+                this.activeResearchPanelId = action;
+            }
         },
         onMenuAction(payload) {
             if (
@@ -2587,10 +3013,30 @@ export default Vue.component("gp2-browser", {
             }
             if (
                 payload.action === "genePrioritization" ||
-                payload.action === "associatedPhenotypes" ||
-                payload.action === "literatureEvidence"
+                payload.action === "lociPrioritization" ||
+                payload.action === "associatedPhenotypes"
             ) {
                 this.activeResearchPanelId = payload.action;
+                return;
+            }
+            // Reopen existing LE without regenerating; otherwise run the
+            // SG → PubMed pipeline via the assistant action.
+            if (payload.action === "literatureEvidence") {
+                if (
+                    this.literatureEvidenceState.loaded &&
+                    !this.literatureEvidenceState.loading
+                ) {
+                    this.activeResearchPanelId = "literatureEvidence";
+                    return;
+                }
+                this.runGenerateLiteratureEvidenceAction({ silent: false });
+                return;
+            }
+            if (payload.action === "generateAiSummary") {
+                if (!this.enableAiSupport) {
+                    return;
+                }
+                this.onExecuteCatalogAction(GP2_AI_SUMMARY_ACTION_ID);
             }
         },
         applyRecentSearch(entry) {
@@ -2674,8 +3120,139 @@ export default Vue.component("gp2-browser", {
             if (newlyChecked.length && this.searchSession?.region) {
                 this.loadDataForCheckedSections(newlyChecked);
                 if (newlyChecked.includes("qtl-evidences")) {
+                    this.applyQtlSearchDefaults();
                     this.maybeLoadQtlEvidences();
                 }
+                if (newlyChecked.includes("gene-scores")) {
+                    this.maybeLoadGeneScores({ force: true });
+                }
+            }
+        },
+        onQtlLoadWithSearchUpdate(enabled) {
+            const next = Boolean(enabled);
+            if (next === this.qtlLoadWithSearch) {
+                return;
+            }
+            this.qtlLoadWithSearch = next;
+            if (next) {
+                this.applyQtlSearchDefaults();
+                this.maybeLoadQtlEvidences();
+            }
+        },
+        onQtlDefaultTypeUpdate(type) {
+            const next = String(type || "").trim() || GP2_QTL_TYPE_OPTIONS[0] || "";
+            if (next === this.qtlDefaultType) {
+                return;
+            }
+            this.qtlDefaultType = next;
+            if (this.qtlLoadWithSearch) {
+                this.applyQtlSearchDefaults();
+                this.maybeLoadQtlEvidences();
+            }
+        },
+        onQtlDefaultTissueUpdate(tissue) {
+            const next =
+                String(tissue || "").trim() || GP2_QTL_TISSUE_OPTIONS[0] || "";
+            if (next === this.qtlDefaultTissue) {
+                return;
+            }
+            this.qtlDefaultTissue = next;
+            if (this.qtlLoadWithSearch) {
+                this.applyQtlSearchDefaults();
+                this.maybeLoadQtlEvidences();
+            }
+        },
+        onGeneScoresVisibleFieldsUpdate(fields) {
+            this.geneScoresState = {
+                ...this.geneScoresState,
+                visibleFields: Array.isArray(fields) ? fields.slice() : [],
+            };
+        },
+        maybeLoadGeneScores({ force = false } = {}) {
+            if (!this.isSectionChecked("gene-scores")) {
+                return;
+            }
+            if (!this.searchSession?.region || !this.searchSession?.phenotype) {
+                return;
+            }
+            const phenotypeName =
+                this.searchSession.phenotype?.name || this.searchSession.phenotype;
+            const targetRegion = cloneGenomicRegion(
+                this.dataRegion || this.searchSession.region
+            );
+            const key = gp2GeneScoresLoadKey(phenotypeName, targetRegion);
+            if (
+                !force &&
+                (this.geneScoresState.loading ||
+                    this.geneScoresState.loadedKey === key)
+            ) {
+                return;
+            }
+            this.loadGeneScoresForSession({
+                ...this.searchSession,
+                region: targetRegion,
+            });
+        },
+        async loadGeneScoresForSession(session) {
+            const region = session?.region;
+            const phenotypeName =
+                session?.phenotype?.name || session?.phenotype || null;
+            if (
+                !phenotypeName ||
+                !region?.chr ||
+                region.start == null ||
+                region.end == null
+            ) {
+                return false;
+            }
+            const key = gp2GeneScoresLoadKey(phenotypeName, region);
+            const token = ++this.geneScoresRequestToken;
+            this.geneScoresState = {
+                ...this.geneScoresState,
+                loading: true,
+                error: null,
+            };
+            try {
+                const rows = await fetchGp2LocusSummaryGeneScores({
+                    phenotype: phenotypeName,
+                    region,
+                });
+                if (token !== this.geneScoresRequestToken) {
+                    return false;
+                }
+                // Scores first so the matrix can paint; PubMed hits fill in after.
+                this.geneScoresState = {
+                    ...this.geneScoresState,
+                    loading: false,
+                    error: null,
+                    rows,
+                    loadedKey: key,
+                    visibleFields: normalizeGp2GeneScoreVisibleFields(
+                        this.geneScoresState.visibleFields
+                    ),
+                };
+                const rowsWithHits = await attachGp2GeneScorePubmedHits(
+                    rows,
+                    phenotypeName
+                );
+                if (token !== this.geneScoresRequestToken) {
+                    return false;
+                }
+                this.geneScoresState = {
+                    ...this.geneScoresState,
+                    rows: rowsWithHits,
+                };
+                return true;
+            } catch (error) {
+                if (token !== this.geneScoresRequestToken) {
+                    return false;
+                }
+                console.warn("GP2 Browser gene scores load failed", error);
+                this.geneScoresState = {
+                    ...emptyGeneScoresState(this.geneScoresState),
+                    error: "Gene scores could not be loaded.",
+                };
+                return false;
             }
         },
         async loadDataForCheckedSections(sectionIds = []) {
@@ -2841,6 +3418,31 @@ export default Vue.component("gp2-browser", {
         onSuggestActionsAfterUserActionUpdate(enabled) {
             this.suggestActionsAfterUserAction = Boolean(enabled);
         },
+        onEnableAiSupportUpdate(enabled) {
+            const next = Boolean(enabled);
+            if (next === this.enableAiSupport) {
+                return;
+            }
+            this.enableAiSupport = next;
+            // Clear LE so the next run matches the new AI mode.
+            if (
+                this.literatureEvidenceState.loaded ||
+                this.literatureEvidenceState.loading ||
+                this.literatureEvidenceState.synthesizing ||
+                this.literatureEvidenceState.kgLoading
+            ) {
+                this.literatureEvidenceActionToken += 1;
+                this.literatureEvidenceState = emptyLiteratureEvidenceState();
+                this.literatureEvidenceReportAssistant = false;
+                this.literatureEvidenceAssistantStepId = null;
+                if (!next) {
+                    this.lastAiSummaryMessage = null;
+                }
+            }
+            if (!next) {
+                this.lastAiSummaryMessage = null;
+            }
+        },
         /** Open Actions only when Settings → Suggest Actions is enabled. */
         openAssistantSuggestions() {
             if (this.suggestActionsAfterUserAction) {
@@ -2948,6 +3550,20 @@ export default Vue.component("gp2-browser", {
                     mappingState: this.mappingState,
                     workspaceMappingFilter: this.workspaceMappingFilter,
                 });
+                payload.gp2 = buildGp2SessionExtras({
+                    qtlState: this.qtlState,
+                    geneScoresState: this.geneScoresState,
+                    assistantState: this.assistantState,
+                    literatureEvidenceState: this.literatureEvidenceState,
+                    aiSummaryMessage: this.lastAiSummaryMessage,
+                    visibleSectionIds: this.visibleSectionIds,
+                    viewingCenterBp: this.viewingCenterBp,
+                    viewingRegionWidthBp: this.viewingRegionWidthBp,
+                    enableAiSupport: this.enableAiSupport,
+                    qtlLoadWithSearch: this.qtlLoadWithSearch,
+                    qtlDefaultType: this.qtlDefaultType,
+                    qtlDefaultTissue: this.qtlDefaultTissue,
+                });
                 this.exportSessionBusy = true;
                 const result = await saveJsonBundle(filename, payload);
                 if (result.ok) {
@@ -2980,20 +3596,17 @@ export default Vue.component("gp2-browser", {
                     GP2_BROWSER_PHENOTYPES
                 );
                 const restored = importVariantSifterSession(payload, phenotypes);
-                restored.visibleSectionIds = Array.isArray(
-                    payload?.ui?.visibleSectionIds
-                )
-                    ? gp2NormalizeVisibleSectionIds(
-                          payload.ui.visibleSectionIds,
-                          this.sections
-                      )
+                const gp2SectionIds =
+                    payload?.gp2?.visibleSectionIds ?? payload?.ui?.visibleSectionIds;
+                restored.visibleSectionIds = Array.isArray(gp2SectionIds)
+                    ? gp2NormalizeVisibleSectionIds(gp2SectionIds, this.sections)
                     : gp2DefaultVisibleSectionIds(this.sections);
                 if (typeof payload?.ui?.openDrawerId === "string") {
                     restored.openDrawerId = payload.ui.openDrawerId;
                 }
                 this.projectId = projectId;
                 this.syncUrlProjectParam();
-                this.applyImportedSession(restored);
+                this.applyImportedSession(restored, restoreGp2SessionExtras(payload));
             } catch (error) {
                 const message = String(
                     error?.message || "Could not import session."
@@ -3003,30 +3616,9 @@ export default Vue.component("gp2-browser", {
                 event.target.value = "";
             }
         },
-        applyImportedSession(restored) {
-            if (restored.searchSession?.region) {
-                const ensured = ensureRegionWithinActiveDataLimit(
-                    restored.searchSession.region,
-                    GP2_MAX_ACTIVE_REGION_WIDTH_BP
-                );
-                if (ensured.trimmed) {
-                    window.alert(
-                        activeRegionTrimmedMessage(
-                            ensured.originalRegion,
-                            ensured.region
-                        )
-                    );
-                    restored.searchSession = {
-                        ...restored.searchSession,
-                        region: ensured.region,
-                        regionLabel:
-                            formatRegion(ensured.region) ||
-                            restored.searchSession.regionLabel,
-                        regionTrimmed: true,
-                        regionBeforeTrim: ensured.originalRegion,
-                    };
-                }
-            }
+        applyImportedSession(restored, gp2Extras = null) {
+            // GP2 does not center-trim imported regions to the Variant Sifter
+            // 500 kb active-region cap.
 
             if (restored.projectId != null) {
                 this.projectId = normalizeProjectId(restored.projectId);
@@ -3085,8 +3677,72 @@ export default Vue.component("gp2-browser", {
                 ? cloneGenomicRegion(this.dataRegion)
                 : null;
             this.qtlRequestToken += 1;
-            this.qtlState = emptyQtlState(this.qtlState);
-            this.lastQtlRegion = null;
+            if (gp2Extras?.qtlRows?.length) {
+                this.qtlState = {
+                    ...emptyQtlState(this.qtlState),
+                    rawRows: gp2Extras.qtlRows,
+                    downsampledRows: downsampleAssociationRowsOnLoad(gp2Extras.qtlRows),
+                    selectedTypes: gp2Extras.qtlSelectedTypes,
+                    selectedTissues: gp2Extras.qtlSelectedTissues,
+                    selectedGenes: gp2Extras.qtlSelectedGenes,
+                    deselectedGenes: gp2Extras.qtlDeselectedGenes,
+                    pValueMax: gp2Extras.qtlPValueMax,
+                    loadedRegionKey: gp2QtlLoadKey(this.dataRegion),
+                };
+                this.lastQtlRegion = cloneGenomicRegion(this.dataRegion);
+            } else {
+                this.qtlState = emptyQtlState(this.qtlState);
+                this.lastQtlRegion = null;
+            }
+            this.geneScoresRequestToken += 1;
+            if (gp2Extras?.geneScoresRows?.length) {
+                const phenotypeName =
+                    this.searchSession?.phenotype?.name ||
+                    this.searchSession?.phenotype ||
+                    null;
+                this.geneScoresState = {
+                    ...emptyGeneScoresState(this.geneScoresState),
+                    rows: gp2Extras.geneScoresRows,
+                    loadedKey:
+                        gp2Extras.geneScoresLoadedKey ||
+                        gp2GeneScoresLoadKey(phenotypeName, this.dataRegion),
+                    visibleFields: normalizeGp2GeneScoreVisibleFields(
+                        gp2Extras.geneScoresVisibleFields
+                    ),
+                };
+                // Backfill PubMed hits for older session exports that lack them.
+                const needsPubmedHits = !(gp2Extras.geneScoresRows || []).some(
+                    (row) =>
+                        row &&
+                        Object.prototype.hasOwnProperty.call(row, "PubMed_Hits")
+                );
+                if (needsPubmedHits && phenotypeName) {
+                    attachGp2GeneScorePubmedHits(
+                        gp2Extras.geneScoresRows,
+                        phenotypeName
+                    ).then((rowsWithHits) => {
+                        if (
+                            this.geneScoresState?.loadedKey ===
+                            (gp2Extras.geneScoresLoadedKey ||
+                                gp2GeneScoresLoadKey(
+                                    phenotypeName,
+                                    this.dataRegion
+                                ))
+                        ) {
+                            this.geneScoresState = {
+                                ...this.geneScoresState,
+                                rows: rowsWithHits,
+                            };
+                        }
+                    });
+                }
+            } else {
+                this.geneScoresState = emptyGeneScoresState({
+                    visibleFields: Array.isArray(gp2Extras?.geneScoresVisibleFields)
+                        ? gp2Extras.geneScoresVisibleFields
+                        : this.geneScoresState.visibleFields,
+                });
+            }
             this.lastCredibleSetsListRegion = restored.credibleSetsState?.available
                 ?.length
                 ? restoredActiveRegion
@@ -3122,8 +3778,41 @@ export default Vue.component("gp2-browser", {
             this.workspaceMappingFilter = normalizeWorkspaceMappingFilter(
                 restored.workspaceMappingFilter
             );
-            this.assistantState = emptyAssistantState();
+            this.assistantState = gp2Extras?.assistantThreadEntries?.length
+                ? { ...emptyAssistantState(), threadEntries: gp2Extras.assistantThreadEntries }
+                : emptyAssistantState();
             this.aiAssistantOpen = false;
+            this.literatureEvidenceState =
+                gp2Extras?.literatureEvidenceState || emptyLiteratureEvidenceState();
+            this.enableAiSupport = gp2Extras?.enableAiSupport !== false;
+            this.qtlLoadWithSearch = gp2Extras?.qtlLoadWithSearch !== false;
+            this.qtlDefaultType =
+                (typeof gp2Extras?.qtlDefaultType === "string" &&
+                    gp2Extras.qtlDefaultType.trim()) ||
+                GP2_QTL_TYPE_OPTIONS[0] ||
+                "eQTL";
+            this.qtlDefaultTissue =
+                (typeof gp2Extras?.qtlDefaultTissue === "string" &&
+                    gp2Extras.qtlDefaultTissue.trim()) ||
+                GP2_QTL_TISSUE_OPTIONS[0] ||
+                "Cortex";
+            this.lastAiSummaryMessage = this.enableAiSupport
+                ? gp2Extras?.aiSummaryMessage || null
+                : null;
+            this.viewingCenterBp = gp2Extras?.viewingCenterBp ?? null;
+            this.viewingRegionWidthBp = gp2Extras?.viewingRegionWidthBp ?? 0;
+            if (!gp2Extras?.qtlRows?.length) {
+                this.applyQtlSearchDefaults();
+                this.maybeLoadQtlEvidences();
+            } else if (
+                this.qtlLoadWithSearch &&
+                this.isSectionChecked("qtl-evidences") &&
+                !(this.qtlState?.selectedTypes || []).length &&
+                !(this.qtlState?.selectedTissues || []).length
+            ) {
+                // Rows restored without a type/tissue filter — apply defaults so plots show.
+                this.applyQtlSearchDefaults();
+            }
             this.syncUrlSearchParams(restored.searchSession);
             this.afterSessionRestored(restored);
         },
@@ -3212,8 +3901,8 @@ export default Vue.component("gp2-browser", {
             if (!session || !catalog?.tissues?.length) {
                 return;
             }
-            const geAction = findAssistantAction("filter_ge_relevance");
-            const understudiedAction = findAssistantAction(
+            const geAction = gp2FindAssistantAction("filter_ge_relevance");
+            const understudiedAction = gp2FindAssistantAction(
                 "find_understudied_bottom_line"
             );
             const credibleSetCount = (this.credibleSetsState?.available || []).length;
@@ -3262,7 +3951,7 @@ export default Vue.component("gp2-browser", {
             if (!this.searchSession || !ancestry) {
                 return;
             }
-            const understudiedAction = findAssistantAction(
+            const understudiedAction = gp2FindAssistantAction(
                 "find_understudied_bottom_line"
             );
             if (!understudiedAction) {
@@ -3337,7 +4026,9 @@ export default Vue.component("gp2-browser", {
                     ? "find_understudied_bottom_line"
                     : completedActionId === "find_understudied_bottom_line"
                       ? "filter_ge_relevance"
-                      : null;
+                      : completedActionId === GP2_AI_SUMMARY_ACTION_ID
+                        ? GP2_LITERATURE_EVIDENCE_ACTION_ID
+                        : null;
             if (!remainingId || this.isResearchActionStepDone(remainingId)) {
                 return;
             }
@@ -3349,7 +4040,7 @@ export default Vue.component("gp2-browser", {
                 return;
             }
 
-            const remainingAction = findAssistantAction(remainingId);
+            const remainingAction = gp2FindAssistantAction(remainingId);
             if (!remainingAction || !this.searchSession) {
                 return;
             }
@@ -3359,10 +4050,14 @@ export default Vue.component("gp2-browser", {
             const hasRemainingStep = existingSteps.some(
                 (step) => step.actionId === remainingId
             );
+            // Drop already-done steps from the carried-forward plan: the new
+            // suggestion gets its own plan card rather than accumulating
+            // onto the (now resolved) just-completed step.
+            const stepStatesBefore = this.assistantState.stepStates || {};
             const nextSteps = hasRemainingStep
                 ? existingSteps
                 : [
-                      ...existingSteps,
+                      ...existingSteps.filter((step) => stepStatesBefore[step.id] !== "done"),
                       {
                           id: remainingStepId,
                           actionId: remainingId,
@@ -3380,15 +4075,17 @@ export default Vue.component("gp2-browser", {
                 ? `Optional next: run “${remainingAction.label}” from the steps above.`
                 : remainingId === "find_understudied_bottom_line"
                   ? buildUnderstudiedOfferMessage(this.searchSession)
-                  : buildGeRelevanceOfferMessage(
-                        this.searchSession,
-                        this.globalEnrichmentState?.catalog,
-                        {
-                            credibleSetCount: (
-                                this.credibleSetsState?.available || []
-                            ).length,
-                        }
-                    );
+                  : remainingId === GP2_LITERATURE_EVIDENCE_ACTION_ID
+                    ? "Optional next: Generate literature evidence — it will reuse (or run) the AI summary, then search PubMed and build evidences."
+                    : buildGeRelevanceOfferMessage(
+                          this.searchSession,
+                          this.globalEnrichmentState?.catalog,
+                          {
+                              credibleSetCount: (
+                                  this.credibleSetsState?.available || []
+                              ).length,
+                          }
+                      );
 
             this.openAssistantSuggestions();
             this.assistantState = {
@@ -3660,6 +4357,8 @@ export default Vue.component("gp2-browser", {
             this.genesState = emptyGenesState(this.genesState?.selectedTypes);
             this.qtlState = emptyQtlState(this.qtlState);
             this.qtlRequestToken += 1;
+            this.geneScoresState = emptyGeneScoresState(this.geneScoresState);
+            this.geneScoresRequestToken += 1;
             this.plotOverlaysState = emptyPlotOverlaysState();
             this.plotMarkersState = emptyPlotMarkersState();
             this.credibleSetsState = emptyCredibleSetsState();
@@ -3668,6 +4367,14 @@ export default Vue.component("gp2-browser", {
             this.s2gState = emptyS2gState();
             this.assistantState = emptyAssistantState();
             this.aiAssistantOpen = false;
+            this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.literatureEvidenceReportAssistant = false;
+            this.literatureEvidenceAssistantStepId = null;
+            this.literatureEvidenceActionToken += 1;
+            this.lastAiSummaryMessage = null;
+            if (this.activeResearchPanelId === "literatureEvidence") {
+                this.activeResearchPanelId = null;
+            }
             this.lastAssociationsRegion = null;
             this.lastZoomedAssociationsRegion = null;
             this.zoomAssociationsRequestToken += 1;
@@ -3688,6 +4395,7 @@ export default Vue.component("gp2-browser", {
             this.mappingState = emptyMappingState();
             this.workspaceMappingFilter = emptyWorkspaceMappingFilter();
             this.settingsOpen = false;
+            this.closeGenePubmedHits();
             this.visibleSectionIds = gp2DefaultVisibleSectionIds(this.sections);
             this.welcomeInitialValues = null;
             this.welcomeOpen = true;
@@ -3725,34 +4433,9 @@ export default Vue.component("gp2-browser", {
             this.onStartSearch(session, { subAncestries });
         },
         onStartSearch(session, { subAncestries = [], additionalPhenotypes = [] } = {}) {
-            let searchSession = session;
-            if (session?.region) {
-                const ensured = ensureRegionWithinActiveDataLimit(
-                    session.region,
-                    GP2_MAX_ACTIVE_REGION_WIDTH_BP
-                );
-                if (ensured.trimmed) {
-                    // Welcome already alerts when it trims; only notify here for
-                    // other entry points (recent search, URL hydrate, etc.).
-                    if (!session.regionTrimmed) {
-                        window.alert(
-                            activeRegionTrimmedMessage(
-                                ensured.originalRegion,
-                                ensured.region
-                            )
-                        );
-                    }
-                    searchSession = {
-                        ...session,
-                        region: ensured.region,
-                        regionLabel:
-                            formatRegion(ensured.region) || session.regionLabel,
-                        regionTrimmed: true,
-                        regionBeforeTrim:
-                            session.regionBeforeTrim || ensured.originalRegion,
-                    };
-                }
-            }
+            // GP2_MAX_ACTIVE_REGION_WIDTH_BP is Infinity — do not center-trim
+            // or alert on wide search regions (Variant Sifter's 500 kb cap).
+            const searchSession = session;
 
             this.searchSession = searchSession;
             this.pendingSubAncestries = parseSubAncestriesParam(
@@ -3765,6 +4448,16 @@ export default Vue.component("gp2-browser", {
             this.assistantActionToken += 1;
             this.assistantState = emptyAssistantState();
             this.aiAssistantOpen = false;
+            // Drop prior-locus LE so a later open/action refetches for this region
+            // (loadLiteratureEvidence no-ops while `loaded` is still true).
+            this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.literatureEvidenceReportAssistant = false;
+            this.literatureEvidenceAssistantStepId = null;
+            this.literatureEvidenceActionToken += 1;
+            this.lastAiSummaryMessage = null;
+            if (this.activeResearchPanelId === "literatureEvidence") {
+                this.activeResearchPanelId = null;
+            }
             this.regionZoom = 0;
             this.regionZoomOut = 0;
             this.regionViewArea = 0;
@@ -3772,6 +4465,8 @@ export default Vue.component("gp2-browser", {
             this.viewingCenterBp = null;
             this.qtlRequestToken += 1;
             this.qtlState = emptyQtlState(this.qtlState);
+            this.geneScoresRequestToken += 1;
+            this.geneScoresState = emptyGeneScoresState(this.geneScoresState);
             this.dataRegion = cloneGenomicRegion(searchSession.region);
             this.genesState = emptyGenesState(this.genesState?.selectedTypes);
             this.plotOverlaysState = emptyPlotOverlaysState();
@@ -3805,7 +4500,9 @@ export default Vue.component("gp2-browser", {
                 subAncestries: this.pendingSubAncestries,
             });
             this.loadInitialSearchData(searchSession);
+            this.applyQtlSearchDefaults();
             this.maybeLoadQtlEvidences();
+            this.maybeLoadGeneScores({ force: true });
         },
         syncCredibleSetsToActiveRegion(activeRegion) {
             if (
@@ -4544,14 +5241,21 @@ export default Vue.component("gp2-browser", {
 
             this.setRegionLoadStep("associations", VKS_REGION_LOAD_STATUS.LOADING);
             try {
-                const result = await fetchAssociations(session, host, this.projectId);
+                const result = await fetchGp2AssociationsWithCount(
+                    session,
+                    host,
+                    this.projectId
+                );
                 if (token !== this.associationsRequestToken) {
                     return false;
                 }
-                const kpRows = formatAssociationRows(result.rows, session, {
+                const kpRows = formatGp2AssociationRows(result.rows, session, {
                     project: VKS_ASSOCIATION_PROJECT_KP,
                 });
-                const ceRows = await this.fetchFormattedGwasCeAssociationRows(session);
+                const { rows: ceRows, rawCount: ceRawCount } =
+                    await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                        withCount: true,
+                    });
                 if (token !== this.associationsRequestToken) {
                     return false;
                 }
@@ -4569,6 +5273,7 @@ export default Vue.component("gp2-browser", {
                     error: null,
                     ldError: null,
                     rows: formattedRows,
+                    totalRawCount: result.rawCount + ceRawCount,
                     index: result.index,
                     query: result.q,
                 };
@@ -4577,7 +5282,10 @@ export default Vue.component("gp2-browser", {
                 if (token !== this.associationsRequestToken) {
                     return false;
                 }
-                const ceRows = await this.fetchFormattedGwasCeAssociationRows(session);
+                const { rows: ceRows, rawCount: ceRawCount } =
+                    await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                        withCount: true,
+                    });
                 if (token !== this.associationsRequestToken) {
                     return false;
                 }
@@ -4593,6 +5301,7 @@ export default Vue.component("gp2-browser", {
                         error: null,
                         ldError: null,
                         rows: formattedRows,
+                        totalRawCount: ceRawCount,
                         index: null,
                         query: null,
                     };
@@ -4785,15 +5494,22 @@ export default Vue.component("gp2-browser", {
             if (loadAssoc) {
                 this.setRegionLoadStep("associations", VKS_REGION_LOAD_STATUS.LOADING);
                 try {
-                    const result = await fetchAssociations(session, host, this.projectId);
+                    const result = await fetchGp2AssociationsWithCount(
+                        session,
+                        host,
+                        this.projectId
+                    );
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
 
-                    const kpRows = formatAssociationRows(result.rows, session, {
+                    const kpRows = formatGp2AssociationRows(result.rows, session, {
                         project: VKS_ASSOCIATION_PROJECT_KP,
                     });
-                    const ceRows = await this.fetchFormattedGwasCeAssociationRows(session);
+                    const { rows: ceRows, rawCount: ceRawCount } =
+                        await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                            withCount: true,
+                        });
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
@@ -4812,6 +5528,7 @@ export default Vue.component("gp2-browser", {
                         error: null,
                         ldError: null,
                         rows: formattedRows,
+                        totalRawCount: result.rawCount + ceRawCount,
                         index: result.index,
                         query: result.q,
                     };
@@ -4821,7 +5538,10 @@ export default Vue.component("gp2-browser", {
                         return;
                     }
                     // KP failed — still try CE overlay so the page is not empty.
-                    const ceRows = await this.fetchFormattedGwasCeAssociationRows(session);
+                    const { rows: ceRows, rawCount: ceRawCount } =
+                        await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                            withCount: true,
+                        });
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
@@ -4837,6 +5557,7 @@ export default Vue.component("gp2-browser", {
                             error: null,
                             ldError: null,
                             rows: formattedRows,
+                            totalRawCount: ceRawCount,
                             index: null,
                             query: null,
                         };
@@ -5598,7 +6319,7 @@ export default Vue.component("gp2-browser", {
                     return false;
                 }
 
-                let formattedRows = formatAssociationRows(result.rows, ancestrySession, {
+                let formattedRows = formatGp2AssociationRows(result.rows, ancestrySession, {
                     project: VKS_ASSOCIATION_PROJECT_KP,
                 });
                 try {
@@ -5794,7 +6515,7 @@ export default Vue.component("gp2-browser", {
                     return false;
                 }
 
-                let formattedRows = formatAssociationRows(result.rows, phenotypeSession, {
+                let formattedRows = formatGp2AssociationRows(result.rows, phenotypeSession, {
                     project: VKS_ASSOCIATION_PROJECT_KP,
                 });
                 if (ownsProgress) {
@@ -6249,7 +6970,7 @@ export default Vue.component("gp2-browser", {
             this.runAssistantAction(step.actionId, { auto: false, stepId: step.id });
         },
         onExecuteCatalogAction(actionId) {
-            const action = findAssistantAction(actionId);
+            const action = gp2FindAssistantAction(actionId);
             if (!action?.runnable || !this.searchSession) {
                 return;
             }
@@ -6461,6 +7182,17 @@ export default Vue.component("gp2-browser", {
                     silent,
                     stepId,
                 });
+                return;
+            }
+            if (actionId === GP2_AI_SUMMARY_ACTION_ID) {
+                if (!this.enableAiSupport) {
+                    return;
+                }
+                await this.runGenerateAiSummaryAction({ silent, stepId });
+                return;
+            }
+            if (actionId === GP2_LITERATURE_EVIDENCE_ACTION_ID) {
+                await this.runGenerateLiteratureEvidenceAction({ silent, stepId });
                 return;
             }
             if (actionId !== "filter_ge_relevance") {
@@ -7149,6 +7881,745 @@ export default Vue.component("gp2-browser", {
                 }
             }
         },
+        /**
+         * @param {object} [options]
+         * @param {boolean} [options.silent]
+         * @param {string} [options.stepId]
+         * @param {boolean} [options.offerNext=true] — offer LE as optional next step
+         * @param {boolean} [options.keepExecuting=false] — leave assistant "executing" for a follow-on step (LE)
+         * @returns {Promise<boolean>} true when a summary was produced
+         */
+        async runGenerateAiSummaryAction({
+            silent = false,
+            stepId,
+            offerNext = true,
+            keepExecuting = false,
+        } = {}) {
+            const session = this.searchSession;
+            const resolvedStepId = stepId || this.researchActionStepId(GP2_AI_SUMMARY_ACTION_ID);
+            if (!session?.region || !this.associationsState?.rows?.length) {
+                this.markAssistantStepState(resolvedStepId, "error");
+                if (!silent) {
+                    this.aiAssistantOpen = true;
+                    this.assistantState = {
+                        ...this.assistantState,
+                        threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                            createAssistantStepMessage(
+                                "Not enough data to generate a summary for this locus (Associations data is not loaded). Please enable the Associations section in Settings and wait for it to finish loading, then try again.",
+                                { isClarify: true }
+                            ),
+                        ]),
+                    };
+                }
+                return false;
+            }
+
+            const actionToken = ++this.assistantActionToken;
+            this.markAssistantStepState(resolvedStepId, "running");
+
+            if (!silent) {
+                this.aiAssistantOpen = true;
+                this.assistantState = {
+                    ...this.assistantState,
+                    activeTab: "request",
+                    executing: true,
+                    executionProgressLabel: "Generating AI summary…",
+                    threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                        createAssistantStatusMessage(
+                            `Generating an AI summary for ${session.regionLabel || formatRegion(session.region)}…`,
+                            { pending: true, isStepResult: true }
+                        ),
+                    ]),
+                };
+            }
+
+            try {
+                const result = await fetchGp2AiSummary({
+                    session,
+                    region: session.region,
+                    associationRows: this.associationsState.rows,
+                    qtlRows: this.qtlState?.rawRows || [],
+                    genes: this.genesState?.data || [],
+                });
+                if (actionToken !== this.assistantActionToken) {
+                    return false;
+                }
+
+                if (!result.ok) {
+                    this.markAssistantStepState(resolvedStepId, "error");
+                    const message =
+                        result.reason === "llm-error"
+                            ? result.error?.message || "Could not generate an AI summary."
+                            : "Not enough data to generate a summary for this locus (LD scores are not available for the lead variant). Please click a variant dot and choose \"Set as reference variant\", then try again.";
+                    if (!silent) {
+                        this.assistantState = {
+                            ...this.assistantState,
+                            executing: keepExecuting ? true : false,
+                            executionProgressLabel: keepExecuting
+                                ? this.assistantState.executionProgressLabel
+                                : "",
+                            threadEntries: replacePendingAssistantEntry(
+                                this.assistantState.threadEntries,
+                                message,
+                                { isClarify: true }
+                            ),
+                        };
+                    } else if (this.assistantState.executing && !keepExecuting) {
+                        this.assistantState = {
+                            ...this.assistantState,
+                            executing: false,
+                            executionProgressLabel: "",
+                        };
+                    }
+                    return false;
+                }
+
+                const summaryMessage = formatGp2AiSummaryMessage(result);
+                this.lastAiSummaryMessage = summaryMessage;
+                this.markAssistantStepState(resolvedStepId, "done");
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: keepExecuting ? true : false,
+                        executionProgressLabel: keepExecuting
+                            ? "AI summary ready — continuing…"
+                            : "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            summaryMessage
+                        ),
+                    };
+                } else if (!keepExecuting) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                    };
+                }
+                if (offerNext) {
+                    this.offerRemainingResearchAction(GP2_AI_SUMMARY_ACTION_ID);
+                }
+                return true;
+            } catch (error) {
+                if (actionToken !== this.assistantActionToken) {
+                    return false;
+                }
+                console.warn("GP2 Browser AI summary failed", error);
+                this.markAssistantStepState(resolvedStepId, "error");
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: keepExecuting ? true : false,
+                        executionProgressLabel: keepExecuting
+                            ? this.assistantState.executionProgressLabel
+                            : "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            error?.message || "Could not generate an AI summary.",
+                            { isClarify: true }
+                        ),
+                    };
+                } else if (this.assistantState.executing && !keepExecuting) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                    };
+                }
+                return false;
+            }
+        },
+        setLiteratureEvidenceProgress(label) {
+            this.literatureEvidenceState.progressLabel = label || null;
+            if (!this.literatureEvidenceReportAssistant) {
+                return;
+            }
+            this.assistantState = {
+                ...this.assistantState,
+                executionProgressLabel: label || "",
+            };
+        },
+        appendLiteratureEvidenceAssistantStep(text, { isClarify = false } = {}) {
+            if (!this.literatureEvidenceReportAssistant || !String(text || "").trim()) {
+                return;
+            }
+            this.assistantState = {
+                ...this.assistantState,
+                threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                    createAssistantStepMessage(text, { isClarify }),
+                ]),
+            };
+        },
+        finishLiteratureEvidenceAssistantRun({ ok = true, errorMessage = null } = {}) {
+            const stepId = this.literatureEvidenceAssistantStepId;
+            this.literatureEvidenceState.progressLabel = null;
+            if (stepId) {
+                this.markAssistantStepState(stepId, ok ? "done" : "error");
+            }
+            if (this.literatureEvidenceReportAssistant) {
+                if (errorMessage) {
+                    this.appendLiteratureEvidenceAssistantStep(errorMessage, { isClarify: true });
+                }
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                };
+            }
+            this.literatureEvidenceReportAssistant = false;
+            this.literatureEvidenceAssistantStepId = null;
+        },
+        /**
+         * Literature evidence: with AI support on, two stages (AI summary then
+         * PubMed → synthesis → KG). With AI support off, PubMed paper list only
+         * (Gene scores genes + lead variant).
+         */
+        async runGenerateLiteratureEvidenceAction({ silent = false, stepId } = {}) {
+            const resolvedStepId =
+                stepId || this.researchActionStepId(GP2_LITERATURE_EVIDENCE_ACTION_ID);
+            if (!this.searchSession?.region) {
+                this.markAssistantStepState(resolvedStepId, "error");
+                return;
+            }
+
+            // Already generated for this search — just reopen the panel.
+            if (
+                this.literatureEvidenceState.loaded &&
+                !this.literatureEvidenceState.loading
+            ) {
+                this.activeResearchPanelId = "literatureEvidence";
+                this.markAssistantStepState(resolvedStepId, "done");
+                if (!silent) {
+                    this.aiAssistantOpen = true;
+                    this.assistantState = {
+                        ...this.assistantState,
+                        threadEntries: appendAssistantEntries(
+                            this.assistantState.threadEntries,
+                            [
+                                createAssistantStepMessage(
+                                    "Literature evidence for this locus is already available — reopening the panel."
+                                ),
+                            ]
+                        ),
+                    };
+                }
+                return;
+            }
+
+            this.literatureEvidenceAssistantStepId = resolvedStepId;
+            this.literatureEvidenceReportAssistant = !silent;
+            this.markAssistantStepState(resolvedStepId, "running");
+
+            if (!this.literatureEvidenceState.loading) {
+                this.literatureEvidenceActionToken += 1;
+            }
+            const actionToken = this.literatureEvidenceActionToken;
+            const regionLabel =
+                this.searchSession.regionLabel ||
+                formatRegion(this.searchSession.region) ||
+                "this locus";
+            const aiSupport = Boolean(this.enableAiSupport);
+
+            if (!silent) {
+                this.aiAssistantOpen = true;
+                this.assistantState = {
+                    ...this.assistantState,
+                    activeTab: "request",
+                    executing: true,
+                    executionProgressLabel: aiSupport
+                        ? "Stage 1/2: AI summary…"
+                        : "Searching PubMed…",
+                    threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                        createAssistantStepMessage(
+                            aiSupport
+                                ? `Literature evidence for ${regionLabel} runs in two stages: first an AI summary of this locus from your loaded data, then a PubMed search and synthesis.`
+                                : `Literature evidence for ${regionLabel} (AI support off): PubMed search using Gene scores genes and the lead variant, then a highlighted paper list.`
+                        ),
+                    ]),
+                };
+            }
+
+            // Stage 1 — AI summary (only when AI support is enabled).
+            if (aiSupport) {
+                const sgStepId = this.researchActionStepId(GP2_AI_SUMMARY_ACTION_ID);
+                const sgAlreadyDone =
+                    this.isResearchActionStepDone(GP2_AI_SUMMARY_ACTION_ID) &&
+                    Boolean(this.lastAiSummaryMessage);
+                if (sgAlreadyDone) {
+                    this.appendLiteratureEvidenceAssistantStep(
+                        "Stage 1/2: AI summary already available for this locus — reusing it."
+                    );
+                } else {
+                    this.appendLiteratureEvidenceAssistantStep(
+                        "Stage 1/2: generating AI summary in Actions…"
+                    );
+                    const sgOk = await this.runGenerateAiSummaryAction({
+                        silent,
+                        stepId: sgStepId,
+                        offerNext: false,
+                        keepExecuting: true,
+                    });
+                    if (actionToken !== this.literatureEvidenceActionToken) {
+                        return;
+                    }
+                    if (!sgOk) {
+                        this.appendLiteratureEvidenceAssistantStep(
+                            "AI summary could not be completed. Continuing with literature evidence using the locus digest or a fallback gene set when possible.",
+                            { isClarify: true }
+                        );
+                    } else {
+                        this.appendLiteratureEvidenceAssistantStep(
+                            "Stage 1/2 complete. Opening the Literature evidence panel for stage 2…"
+                        );
+                    }
+                }
+            }
+
+            if (actionToken !== this.literatureEvidenceActionToken) {
+                return;
+            }
+
+            this.appendLiteratureEvidenceAssistantStep(
+                "Stage 2/2: searching PubMed and building evidences…"
+            );
+
+            // Fresh LE state after SG so loadLiteratureEvidence always refetches.
+            if (!this.literatureEvidenceState.loading) {
+                this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            }
+            this.setLiteratureEvidenceProgress("Stage 2/2: searching PubMed…");
+
+            // Stage 2 — open LE panel; watcher starts loadLiteratureEvidence.
+            const openLiteratureEvidence = () => {
+                if (actionToken !== this.literatureEvidenceActionToken) {
+                    return;
+                }
+                this.activeResearchPanelId = "literatureEvidence";
+            };
+            if (this.activeResearchPanelId === "literatureEvidence") {
+                if (this.literatureEvidenceState.loading) {
+                    return;
+                }
+                this.activeResearchPanelId = null;
+                this.$nextTick(openLiteratureEvidence);
+            } else {
+                openLiteratureEvidence();
+            }
+        },
+        /**
+         * Header "Find evidences": re-run PubMed → evidences → KG only.
+         * Skips the AI summary stage and replaces the current LE results.
+         */
+        rerunLiteratureEvidenceSkipSummary() {
+            if (!this.searchSession?.region) {
+                return;
+            }
+            const state = this.literatureEvidenceState;
+            if (
+                state.loading ||
+                state.loadingMore ||
+                state.synthesizing ||
+                state.kgLoading
+            ) {
+                return;
+            }
+
+            this.literatureEvidenceActionToken += 1;
+            this.literatureEvidenceReportAssistant = false;
+            this.literatureEvidenceAssistantStepId = null;
+            this.literatureEvidenceState = emptyLiteratureEvidenceState();
+
+            const openPanel = () => {
+                this.activeResearchPanelId = "literatureEvidence";
+            };
+            if (this.activeResearchPanelId === "literatureEvidence") {
+                this.activeResearchPanelId = null;
+                this.$nextTick(openPanel);
+            } else {
+                openPanel();
+            }
+        },
+        /**
+         * Owned here (not inside GP2BrowserResearchModal) so its result is
+         * part of this component's state and can be included in session
+         * export/import, same as QTL state and the Assistant thread.
+         */
+        async loadLiteratureEvidence() {
+            if (this.literatureEvidenceState.loaded || this.literatureEvidenceState.loading) {
+                if (
+                    this.literatureEvidenceReportAssistant &&
+                    this.literatureEvidenceState.loaded &&
+                    !this.literatureEvidenceState.loading
+                ) {
+                    this.appendLiteratureEvidenceAssistantStep(
+                        "Literature evidence for this locus is already loaded."
+                    );
+                    this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                }
+                return;
+            }
+            const actionToken = this.literatureEvidenceActionToken;
+            this.literatureEvidenceState.loading = true;
+            this.literatureEvidenceState.error = null;
+            this.setLiteratureEvidenceProgress("Resolving genes for this locus…");
+            try {
+                const aiSupport = Boolean(this.enableAiSupport);
+                // AI-off always needs Gene scores; AI-on unions them when the section is on.
+                if (aiSupport ? this.isSectionChecked("gene-scores") : true) {
+                    const geneScoresRegion = cloneGenomicRegion(
+                        this.dataRegion || this.searchSession?.region
+                    );
+                    const phenotypeName =
+                        this.searchSession?.phenotype?.name ||
+                        this.searchSession?.phenotype;
+                    const scoresKey = gp2GeneScoresLoadKey(
+                        phenotypeName,
+                        geneScoresRegion
+                    );
+                    if (
+                        this.geneScoresState?.loadedKey !== scoresKey ||
+                        !this.geneScoresState?.rows?.length
+                    ) {
+                        this.setLiteratureEvidenceProgress("Loading gene scores…");
+                        await this.loadGeneScoresForSession({
+                            ...this.searchSession,
+                            region: geneScoresRegion,
+                        });
+                        if (actionToken !== this.literatureEvidenceActionToken) {
+                            return;
+                        }
+                    }
+                }
+
+                this.setLiteratureEvidenceProgress("Searching PubMed…");
+                const result = await fetchGp2LiteraturePapers({
+                    session: this.searchSession,
+                    region: this.searchSession?.region,
+                    associationRows: this.associationsState?.rows || [],
+                    qtlRows: this.qtlState?.rawRows || [],
+                    genes: this.genesState?.data || [],
+                    geneScoreRows: this.geneScoresState?.rows || [],
+                    aiSupport,
+                });
+                if (actionToken !== this.literatureEvidenceActionToken) {
+                    return;
+                }
+                if (!result.ok) {
+                    const message =
+                        result.reason === "no-genes"
+                            ? aiSupport
+                                ? "Not enough data to search the literature for this locus (no genes could be resolved). Please select a Type and Tissue in the QTL evidences drawer to load QTL data for this locus, then try again."
+                                : "Not enough data to search the literature for this locus. Load Gene scores (and association data for the lead variant), then try again."
+                            : result.error?.message || "Could not search PubMed for this locus.";
+                    this.literatureEvidenceState.error = message;
+                    this.finishLiteratureEvidenceAssistantRun({
+                        ok: false,
+                        errorMessage: message,
+                    });
+                    return;
+                }
+
+                this.literatureEvidenceState.loaded = true;
+                this.literatureEvidenceState.phenotype = result.phenotype;
+                this.literatureEvidenceState.query = result.query;
+                this.literatureEvidenceState.genesSearched = result.genesSearched;
+                this.literatureEvidenceState.variantsSearched =
+                    result.variantsSearched || [];
+                this.literatureEvidenceState.highlightTerms =
+                    result.highlightTerms || [];
+                this.literatureEvidenceState.pubmedHits = result.pubmedHits || {
+                    total: null,
+                    byEntity: [],
+                };
+                this.literatureEvidenceState.aiSupport = Boolean(result.aiSupport);
+                this.literatureEvidenceState.geneReasons = result.geneReasons || [];
+                this.literatureEvidenceState.digestFindings = result.digestFindings || [];
+                this.literatureEvidenceState.usedLocusDigest = result.usedLocusDigest;
+                this.literatureEvidenceState.locusDigest = result.locusDigest;
+                this.literatureEvidenceState.papers = result.papers;
+                this.literatureEvidenceState.exhausted =
+                    result.papers.length < GP2_LITERATURE_INITIAL_LIMIT;
+                this.literatureEvidenceState.loading = false;
+
+                if (aiSupport) {
+                    (result.digestFindings || []).forEach((finding) => {
+                        this.appendLiteratureEvidenceAssistantStep(finding);
+                    });
+                }
+                const geneList =
+                    (result.genesSearched || []).join(", ") || "the resolved genes";
+                const variantList = (result.variantsSearched || []).join(", ");
+                const digestNote = !aiSupport
+                    ? variantList
+                        ? " (Gene scores + lead variant; AI support off)"
+                        : " (Gene scores; AI support off)"
+                    : result.usedLocusDigest
+                      ? (this.geneScoresState?.rows || []).length
+                          ? " (locus digest + Gene scores)"
+                          : " (genes from the locus digest)"
+                      : (this.geneScoresState?.rows || []).length
+                        ? " (fallback gene set + Gene scores; LD digest unavailable)"
+                        : " (fallback gene set; LD digest unavailable)";
+                const searchLabel = variantList
+                    ? `${geneList}; lead ${variantList}`
+                    : geneList;
+                const hitTotal = result.pubmedHits?.total;
+                const hitNote = Number.isFinite(hitTotal)
+                    ? ` (${hitTotal.toLocaleString()} PubMed hit${
+                          hitTotal === 1 ? "" : "s"
+                      } total)`
+                    : "";
+                this.appendLiteratureEvidenceAssistantStep(
+                    result.papers.length
+                        ? `Found ${result.papers.length} PubMed paper${
+                              result.papers.length === 1 ? "" : "s"
+                          } for ${searchLabel}${digestNote}${hitNote}.`
+                        : `No PubMed papers matched the search for ${searchLabel}${digestNote}.`
+                );
+
+                if (!result.papers.length) {
+                    this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                    return;
+                }
+
+                if (!aiSupport) {
+                    this.appendLiteratureEvidenceAssistantStep(
+                        "Literature evidence is ready in the panel (paper list with highlights)."
+                    );
+                    const offerNext = this.literatureEvidenceReportAssistant;
+                    this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                    if (offerNext) {
+                        this.offerRemainingResearchAction(
+                            GP2_LITERATURE_EVIDENCE_ACTION_ID
+                        );
+                    }
+                    return;
+                }
+
+                await this.synthesizeAndAppendLiteratureEvidence(result.papers, {
+                    actionToken,
+                });
+                if (actionToken !== this.literatureEvidenceActionToken) {
+                    return;
+                }
+                if (this.literatureEvidenceState.synthesisError) {
+                    this.finishLiteratureEvidenceAssistantRun({
+                        ok: false,
+                        errorMessage: this.literatureEvidenceState.synthesisError,
+                    });
+                    return;
+                }
+                if (this.literatureEvidenceState.kgError) {
+                    this.appendLiteratureEvidenceAssistantStep(
+                        this.literatureEvidenceState.kgError,
+                        { isClarify: true }
+                    );
+                }
+                this.appendLiteratureEvidenceAssistantStep(
+                    "Literature evidence is ready in the panel."
+                );
+                const offerNext = this.literatureEvidenceReportAssistant;
+                this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                if (offerNext) {
+                    this.offerRemainingResearchAction(GP2_LITERATURE_EVIDENCE_ACTION_ID);
+                }
+            } catch (error) {
+                if (actionToken !== this.literatureEvidenceActionToken) {
+                    return;
+                }
+                const message = error?.message || "Could not search PubMed for this locus.";
+                this.literatureEvidenceState.error = message;
+                this.finishLiteratureEvidenceAssistantRun({
+                    ok: false,
+                    errorMessage: message,
+                });
+            } finally {
+                this.literatureEvidenceState.loading = false;
+                if (this.literatureEvidenceState.progressLabel === "Searching PubMed…") {
+                    this.literatureEvidenceState.progressLabel = null;
+                }
+            }
+        },
+        /**
+         * Runs the LLM synthesis for one page of papers (the first page, or a
+         * "Show next 15" page) and appends its claims/excerpts/gaps onto the
+         * continuous accumulated pool — renumbering the new excerpts so they
+         * keep counting up from whatever's already there, since a claim's
+         * footnote must point at a globally unique excerpt number regardless
+         * of which page it came from.
+         */
+        async synthesizeAndAppendLiteratureEvidence(pagePapers, { actionToken = null } = {}) {
+            const state = this.literatureEvidenceState;
+            state.synthesizing = true;
+            state.synthesisError = null;
+            this.setLiteratureEvidenceProgress("Extracting evidences from abstracts…");
+            try {
+                const synthesis = await synthesizeGp2LiteratureFindings({
+                    phenotype: state.phenotype,
+                    geneNames: state.genesSearched,
+                    papers: pagePapers,
+                    locusDigest: state.locusDigest,
+                });
+                if (
+                    actionToken != null &&
+                    actionToken !== this.literatureEvidenceActionToken
+                ) {
+                    return;
+                }
+                if (!synthesis.ok) {
+                    state.synthesisError =
+                        synthesis.error?.message || "Could not generate a literature synthesis.";
+                    return;
+                }
+                const offset = state.excerpts.reduce(
+                    (max, excerpt) => Math.max(max, excerpt.number),
+                    0
+                );
+                const renumber = (excerptNumbers) =>
+                    excerptNumbers.map((number) => number + offset);
+                state.excerpts = [
+                    ...state.excerpts,
+                    ...synthesis.excerpts.map((excerpt) => ({
+                        ...excerpt,
+                        number: excerpt.number + offset,
+                    })),
+                ];
+                state.claims = [
+                    ...state.claims,
+                    ...synthesis.claims.map((claim) => ({
+                        ...claim,
+                        excerptNumbers: renumber(claim.excerptNumbers),
+                    })),
+                ];
+                state.gaps = [
+                    ...state.gaps,
+                    ...synthesis.gaps.map((gap) => ({
+                        ...gap,
+                        excerptNumbers: renumber(gap.excerptNumbers),
+                    })),
+                ];
+                this.appendLiteratureEvidenceAssistantStep(
+                    `Extracted ${synthesis.claims.length} evidence${
+                        synthesis.claims.length === 1 ? "" : "s"
+                    } and ${synthesis.gaps.length} open question${
+                        synthesis.gaps.length === 1 ? "" : "s"
+                    } from the abstracts.`
+                );
+                await this.rebuildLiteratureKnowledgeGraph({ actionToken });
+            } finally {
+                state.synthesizing = false;
+                if (
+                    state.progressLabel === "Extracting evidences from abstracts…" ||
+                    state.progressLabel === "Building the knowledge graph…"
+                ) {
+                    state.progressLabel = null;
+                }
+            }
+        },
+        /**
+         * Second LLM pass over the accumulated verified claims → network KG.
+         * Rebuilt after every successful synthesis page so "Show next 15"
+         * refreshes the graph from the full claim list.
+         */
+        async rebuildLiteratureKnowledgeGraph({ actionToken = null } = {}) {
+            const state = this.literatureEvidenceState;
+            if (!state.claims.length) {
+                state.kg = null;
+                state.kgError = null;
+                state.kgLoading = false;
+                this.appendLiteratureEvidenceAssistantStep(
+                    "No evidences to build a knowledge graph from."
+                );
+                return;
+            }
+            state.kgLoading = true;
+            state.kgError = null;
+            this.setLiteratureEvidenceProgress("Building the knowledge graph…");
+            try {
+                const result = await extractGp2LiteratureKnowledgeGraph({
+                    phenotype: state.phenotype,
+                    claims: state.claims,
+                });
+                if (
+                    actionToken != null &&
+                    actionToken !== this.literatureEvidenceActionToken
+                ) {
+                    return;
+                }
+                if (!result.ok) {
+                    state.kg = null;
+                    state.kgError =
+                        result.error?.message ||
+                        "Could not build a knowledge graph from these evidences.";
+                    return;
+                }
+                state.kg = result.kg;
+                const nodeCount = result.kg?.nodes?.length || 0;
+                const edgeCount = result.kg?.edges?.length || 0;
+                this.appendLiteratureEvidenceAssistantStep(
+                    `Built a knowledge graph with ${nodeCount} node${
+                        nodeCount === 1 ? "" : "s"
+                    } and ${edgeCount} edge${edgeCount === 1 ? "" : "s"}.`
+                );
+            } catch (error) {
+                if (
+                    actionToken != null &&
+                    actionToken !== this.literatureEvidenceActionToken
+                ) {
+                    return;
+                }
+                state.kg = null;
+                state.kgError =
+                    error?.message || "Could not build a knowledge graph from these evidences.";
+            } finally {
+                state.kgLoading = false;
+                if (state.progressLabel === "Building the knowledge graph…") {
+                    state.progressLabel = null;
+                }
+            }
+        },
+        /**
+         * "Show next 15": fetches the next page of PMIDs for the same query
+         * (reusing the gene set/term already resolved for the first page),
+         * appends the new papers, and synthesizes just that page, merging
+         * its claims/excerpts/gaps into the running pool.
+         */
+        async loadMoreLiteratureEvidence() {
+            const state = this.literatureEvidenceState;
+            if (!state.loaded || !state.query || state.loadingMore || state.exhausted) {
+                return;
+            }
+            state.loadingMore = true;
+            state.loadMoreError = null;
+            try {
+                const pageResult = await fetchGp2LiteraturePapersPage(state.query, {
+                    retstart: state.papers.length,
+                    limit: GP2_LITERATURE_RESULT_LIMIT,
+                });
+                if (!pageResult.ok) {
+                    state.loadMoreError =
+                        pageResult.error?.message || "Could not load more PubMed results.";
+                    return;
+                }
+                if (!pageResult.papers.length) {
+                    state.exhausted = true;
+                    return;
+                }
+
+                state.papers = [...state.papers, ...pageResult.papers];
+                if (pageResult.papers.length < GP2_LITERATURE_RESULT_LIMIT) {
+                    state.exhausted = true;
+                }
+                if (state.aiSupport) {
+                    await this.synthesizeAndAppendLiteratureEvidence(pageResult.papers);
+                }
+            } catch (error) {
+                state.loadMoreError =
+                    error?.message || "Could not load more PubMed results.";
+            } finally {
+                state.loadingMore = false;
+            }
+        },
         onOpenCorrelatedPhenotype(phenotype) {
             if (!phenotype?.name || !this.searchSession?.regionLabel) {
                 return;
@@ -7432,6 +8903,12 @@ export default Vue.component("gp2-browser", {
         onV2gDeselectedGenesUpdate(deselectedGenes) {
             this.v2gState = {
                 ...this.v2gState,
+                deselectedGenes: Array.isArray(deselectedGenes) ? [...deselectedGenes] : [],
+            };
+        },
+        onQtlDeselectedGenesUpdate(deselectedGenes) {
+            this.qtlState = {
+                ...this.qtlState,
                 deselectedGenes: Array.isArray(deselectedGenes) ? [...deselectedGenes] : [],
             };
         },

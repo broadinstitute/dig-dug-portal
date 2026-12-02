@@ -8,6 +8,15 @@ import {
 /** Section registry for GP2 Browser workspace (visualizer & drawer stack order). */
 export const GP2_BROWSER_SECTIONS = [
     {
+        id: "gene-scores",
+        label: "Gene scores",
+        drawerLabel: "Gene scores",
+        shortLabel: "Scores",
+        description:
+            "Locus-grouped gene prioritization scores for the searched region.",
+        trackImplemented: false,
+    },
+    {
         id: "associations",
         label: "Associations",
         drawerLabel: "Asso.",
@@ -20,6 +29,15 @@ export const GP2_BROWSER_SECTIONS = [
         drawerLabel: "QTL evidences",
         shortLabel: "QTL",
         description: "QTL associations for the viewing region.",
+        trackImplemented: false,
+    },
+    {
+        id: "gwas-vs-qtl",
+        label: "GWAS vs QTL",
+        drawerLabel: "GWAS vs QTL",
+        shortLabel: "G×Q",
+        description:
+            "Temporary compare plots for GWAS β / −log10(P) against QTL β / −log10(P).",
         trackImplemented: false,
     },
     {
@@ -65,8 +83,10 @@ export const GP2_BROWSER_SECTIONS = [
 ];
 
 export const GP2_DEFAULT_VISIBLE_SECTION_IDS = [
+    "gene-scores",
     "associations",
     "qtl-evidences",
+    "gwas-vs-qtl",
     "genes",
 ];
 

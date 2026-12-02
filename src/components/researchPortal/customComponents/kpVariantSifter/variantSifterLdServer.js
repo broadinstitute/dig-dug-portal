@@ -63,7 +63,7 @@ function gemVariantToVarId(variantId) {
     return `${match[1]}:${match[2]}:${match[3]}:${match[4]}`;
 }
 
-function variantAliasKeys(variant) {
+export function variantAliasKeys(variant) {
     if (variant == null || variant === "") {
         return [];
     }

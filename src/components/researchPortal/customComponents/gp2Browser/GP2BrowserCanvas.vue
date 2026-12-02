@@ -11,6 +11,7 @@
                 :welcome-title="welcomeTitle"
                 @start-search="$emit('start-search', $event)"
                 @import-session="$emit('import-session')"
+                @open-feature="$emit('open-feature', $event)"
             />
             <div v-if="canvasActive" class="vks-canvas-tracks">
                 <template v-for="section in canvasTrackSections">
@@ -18,6 +19,8 @@
                         v-if="section.id === 'associations'"
                         :key="section.id"
                         :rows="associationPlotRows"
+                        :total-raw-count="associationsState.totalRawCount || 0"
+                        :downsampled-count="associationTableRows.length"
                         :selected-ancestries="associationsState.selectedAncestries || []"
                         :selected-phenotypes="associationsState.selectedPhenotypes || []"
                         :loading="associationsState.loading"
@@ -33,8 +36,10 @@
                         :active-search-region="activeSearchRegion"
                         :viewing-center-bp="viewingCenterBp"
                         :viewing-region-half-width-bp="viewingRegionHalfWidthBp"
+                        :viewing-region-width-bp="viewingRegionWidthBp"
                         :genes-state="genesState"
                         :qtl-state="qtlState"
+                        :gene-scores-state="geneScoresState"
                         :plot-overlays-state="plotOverlaysState"
                         :plot-markers="plotMarkers"
                         :credible-sets-state="credibleSetsState"
@@ -54,6 +59,7 @@
                         @commit-viewing-region="$emit('commit-viewing-region')"
                         @pan-end="$emit('pan-end')"
                         @toggle-position-marker="$emit('toggle-position-marker', $event)"
+                        @toggle-gene-region="$emit('toggle-gene-region', $event)"
                         @toggle-star-variant="$emit('toggle-star-variant', $event)"
                         @toggle-qtl-star-variant="$emit('toggle-qtl-star-variant', $event)"
                         @set-reference-variant="$emit('set-reference-variant', $event)"
@@ -71,6 +77,10 @@
                         @update:geBiosampleLoading="$emit('update:geBiosampleLoading', $event)"
                         @update:v2gSelectedLinks="$emit('update:v2gSelectedLinks', $event)"
                         @update:s2gSelectedLinks="$emit('update:s2gSelectedLinks', $event)"
+                        @update:qtlDeselectedGenes="$emit('update:qtlDeselectedGenes', $event)"
+                        @zoom-to-gene="$emit('zoom-to-gene', $event)"
+                        @zoom-out="$emit('zoom-out')"
+                        @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
                     />
                     <VariantSifterTrackStrip
                         v-else
@@ -197,6 +207,10 @@ export default {
             type: Number,
             default: null,
         },
+        viewingRegionWidthBp: {
+            type: Number,
+            default: 0,
+        },
         dataTableOpen: {
             type: Boolean,
             default: false,
@@ -246,6 +260,16 @@ export default {
                 selectedGenes: [],
                 pValueMax: "",
                 loadedRegionKey: null,
+            }),
+        },
+        geneScoresState: {
+            type: Object,
+            default: () => ({
+                loading: false,
+                error: null,
+                rows: [],
+                loadedKey: null,
+                visibleFields: [],
             }),
         },
         plotOverlaysState: {

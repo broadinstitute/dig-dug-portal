@@ -2,17 +2,123 @@
     <div ref="container" class="gp2-qtl-region-plot">
         <div v-if="showLegend" class="gp2-qtl-region-plot-legend">
             <span class="vks-legend-item">
-                <span class="plot-legend-dot" :style="{ backgroundColor: positiveColor }"></span>
+                <span class="plot-legend-triangle plot-legend-triangle--up" aria-hidden="true"></span>
                 <span>Positive effect (&beta; &gt; 0)</span>
             </span>
             <span class="vks-legend-item">
-                <span class="plot-legend-dot" :style="{ backgroundColor: negativeColor }"></span>
+                <span class="plot-legend-triangle plot-legend-triangle--down" aria-hidden="true"></span>
                 <span>Negative effect (&beta; &lt; 0)</span>
             </span>
             <span class="vks-legend-item">
-                <span class="plot-legend-dot" :style="{ backgroundColor: neutralColor }"></span>
-                <span>No effect direction</span>
+                <span
+                    class="plot-legend-band"
+                    :style="{ backgroundColor: recombinationBandFill }"
+                    aria-hidden="true"
+                ></span>
+                <span>Recombination hotspot (&gt; {{ recombinationBandMinRate }} cM/Mb)</span>
             </span>
+        </div>
+        <div
+            v-if="showLegend && isGwasLdColorMode"
+            class="gp2-qtl-region-plot-legend gp2-qtl-region-plot-ld-legend"
+        >
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #82409950"></span>
+                <span>r2 == 1</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #d0363350"></span>
+                <span>1 &gt; r2 &gt;= 0.8</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #ee982d50"></span>
+                <span>0.8 &gt; r2 &gt;= 0.6</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #4db05250"></span>
+                <span>0.6 &gt; r2 &gt;= 0.4</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #32afd550"></span>
+                <span>0.4 &gt; r2 &gt;= 0.2</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #2074b650"></span>
+                <span>0.2 &gt; r2 &gt; 0</span>
+            </span>
+            <span class="vks-legend-item">
+                <span class="plot-legend-dot" style="background-color: #33333320"></span>
+                <span>No data</span>
+            </span>
+        </div>
+        <div v-if="showLegend" class="gp2-qtl-color-controls">
+            <label class="gp2-qtl-color-mode">
+                <span>Color variants with</span>
+                <select
+                    class="gp2-qtl-color-mode-select"
+                    :value="colorMode"
+                    aria-label="Color variants with"
+                    @change="onColorModeChange"
+                >
+                    <option value="gwasLd">GWAS LD score</option>
+                    <option value="qtlGene">QTL gene</option>
+                </select>
+            </label>
+            <div
+                v-if="isQtlGeneColorMode && legendGenes.length"
+                class="gp2-qtl-region-plot-gene-legend-wrap"
+            >
+                <button
+                    type="button"
+                    class="gp2-qtl-gene-legend-toggle"
+                    :aria-expanded="geneLegendExpanded ? 'true' : 'false'"
+                    :title="
+                        geneLegendExpanded
+                            ? 'Collapse gene list'
+                            : 'Expand gene list'
+                    "
+                    @click="geneLegendExpanded = !geneLegendExpanded"
+                >
+                    <span class="gp2-qtl-gene-legend-toggle-chevron" aria-hidden="true">
+                        {{ geneLegendExpanded ? "▾" : "▸" }}
+                    </span>
+                    <span class="gp2-qtl-gene-legend-toggle-label">
+                        Genes
+                        <span class="gp2-qtl-gene-legend-toggle-count">
+                            {{ selectedLegendGeneCount }}/{{ legendGenes.length }}
+                            selected
+                        </span>
+                    </span>
+                </button>
+                <div
+                    v-show="geneLegendExpanded"
+                    class="gp2-qtl-region-plot-legend gp2-qtl-region-plot-gene-legend"
+                >
+                    <label
+                        v-for="entry in legendGenes"
+                        :key="entry.gene"
+                        class="vks-legend-item gp2-qtl-gene-legend-item"
+                        @mouseenter="$emit('hover-gene', entry.gene)"
+                        @mouseleave="$emit('hover-gene', null)"
+                    >
+                        <input
+                            type="checkbox"
+                            :style="{ accentColor: entry.color }"
+                            :checked="!deselectedGenes.includes(entry.gene)"
+                            @change="onToggleGeneChecked(entry.gene, $event)"
+                        />
+                        <span>{{ entry.gene }}</span>
+                    </label>
+                    <label class="vks-legend-item gp2-qtl-gene-legend-item gp2-qtl-gene-legend-all">
+                        <input
+                            type="checkbox"
+                            :checked="deselectedGenes.length === 0"
+                            @change="onToggleAllGenesChecked($event)"
+                        />
+                        <span>Select / unselect all</span>
+                    </label>
+                </div>
+            </div>
         </div>
         <div ref="canvasWrap" class="gp2-qtl-region-plot-canvas-wrap">
             <canvas
@@ -73,27 +179,7 @@
                 <span class="gp2-view-region-bridge-top"></span>
                 <span class="gp2-view-region-bridge-edge gp2-view-region-bridge-edge--left"></span>
                 <span class="gp2-view-region-bridge-edge gp2-view-region-bridge-edge--right"></span>
-                <span
-                    v-for="mark in bridgeExonMarks"
-                    :key="mark.key"
-                    class="gp2-view-region-bridge-exon"
-                    :style="{ left: `${mark.left}%`, width: `${mark.width}%`, backgroundColor: mark.color }"
-                ></span>
             </div>
-        </div>
-        <div
-            v-if="showViewRegionBridge && bridgeViewGenes.length"
-            class="gp2-view-region-bridge-genes"
-            aria-label="Genes overlapping the viewing region"
-        >
-            <span
-                v-for="gene in bridgeViewGenes"
-                :key="gene.name"
-                class="gp2-view-region-bridge-gene"
-                :style="{ color: gene.color }"
-            >
-                {{ gene.name }}
-            </span>
         </div>
         <VariantSifterVariantDotMenu
             :open="dotMenuOpen"
@@ -117,6 +203,7 @@ import {
     genomicPositionToCanvasX,
     isCanvasPointInXAxisInteractionZone,
     isVariantStarred,
+    renderGeneRegionXAxisBands,
     renderLivePositionGuideline,
     renderPlotMarkerLines,
     renderStarDot,
@@ -135,10 +222,11 @@ import {
     getInternalPlotHeight,
     measureAssociationCanvasWidth,
     normalizePlotMargin,
-    renderPlotDot,
     renderTrackHighlightBands,
     setupPlotCanvas,
     VKS_DEFAULT_DOT_RADIUS,
+    VKS_RECOMB_SIGNAL_BAND_MIN_RATE,
+    VKS_TRACK_HIGHLIGHT_BAND_FILL,
 } from "../kpVariantSifter/variantSifterPlotShared.js";
 import { positionAnchoredPopupElement } from "../kpVariantSifter/variantSifterPopupPosition.js";
 import VariantSifterVariantDotMenu from "../kpVariantSifter/VariantSifterVariantDotMenu.vue";
@@ -147,17 +235,44 @@ import {
     clampViewingCenterBp,
 } from "./gp2BrowserViewingRegion.js";
 import {
-    computeBridgeExonMarks,
-    filterGenesOverlappingRegion,
     renderCompactSearchingPlotAxis,
     renderGp2FullPlotAxisNoSecondary,
 } from "./gp2BrowserRegionPlotAxis.js";
 import {
-    GP2_QTL_NEGATIVE_EFFECT_COLOR,
-    GP2_QTL_NEUTRAL_EFFECT_COLOR,
-    GP2_QTL_POSITIVE_EFFECT_COLOR,
-    qtlDotColorForBeta,
+    getLdDotColor,
+    resolveRowLdScore,
+} from "../kpVariantSifter/variantSifterPlotShared.js";
+import { getLatestGp2LdScoreMap } from "./gp2BrowserLdServer.js";
+import {
+    GP2_QTL_COLOR_MODE_GWAS_LD,
+    GP2_QTL_COLOR_MODE_QTL_GENE,
+    gp2QtlColorForGene,
+    gp2QtlDotFillColor,
 } from "./gp2BrowserQtlPlotData.js";
+
+/** Upward triangle (beta > 0) or downward triangle (beta < 0), filled solid. */
+const GP2_QTL_HOVER_HIGHLIGHT_COLOR = "#FF0000";
+
+function renderQtlTriangleDot(ctx, xPos, yPos, color, size, pointingUp, highlighted = false) {
+    ctx.beginPath();
+    if (pointingUp) {
+        ctx.moveTo(xPos, yPos - size);
+        ctx.lineTo(xPos - size, yPos + size);
+        ctx.lineTo(xPos + size, yPos + size);
+    } else {
+        ctx.moveTo(xPos, yPos + size);
+        ctx.lineTo(xPos - size, yPos - size);
+        ctx.lineTo(xPos + size, yPos - size);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (highlighted) {
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = GP2_QTL_HOVER_HIGHLIGHT_COLOR;
+        ctx.stroke();
+    }
+}
 
 export default {
     name: "GP2BrowserQtlRegionPlot",
@@ -193,10 +308,6 @@ export default {
             type: Boolean,
             default: false,
         },
-        bridgeGenes: {
-            type: Array,
-            default: () => [],
-        },
         viewingCenterBp: {
             type: Number,
             default: null,
@@ -207,6 +318,32 @@ export default {
         },
         region: {
             type: Object,
+            default: null,
+        },
+        geneColorMap: {
+            type: Object,
+            default: () => ({}),
+        },
+        /** `gwasLd` | `qtlGene` — shared by searching + viewing QTL tracks. */
+        colorMode: {
+            type: String,
+            default: GP2_QTL_COLOR_MODE_QTL_GENE,
+        },
+        /** When Associations LD finishes/refreshes, recolor QTL in GWAS LD mode. */
+        ldLoading: {
+            type: Boolean,
+            default: false,
+        },
+        ldReferenceVariant: {
+            type: String,
+            default: null,
+        },
+        deselectedGenes: {
+            type: Array,
+            default: () => [],
+        },
+        hoveredLegendGene: {
+            type: String,
             default: null,
         },
         plotMargin: {
@@ -251,6 +388,8 @@ export default {
     },
     data() {
         return {
+            /** Collapsed by default so association + QTL plots stay closer. */
+            geneLegendExpanded: false,
             dotPositions: [],
             canvasWidth: 0,
             canvasHeight: 0,
@@ -277,14 +416,28 @@ export default {
         };
     },
     computed: {
-        positiveColor() {
-            return GP2_QTL_POSITIVE_EFFECT_COLOR;
+        isGwasLdColorMode() {
+            return this.colorMode === GP2_QTL_COLOR_MODE_GWAS_LD;
         },
-        negativeColor() {
-            return GP2_QTL_NEGATIVE_EFFECT_COLOR;
+        isQtlGeneColorMode() {
+            return this.colorMode !== GP2_QTL_COLOR_MODE_GWAS_LD;
         },
-        neutralColor() {
-            return GP2_QTL_NEUTRAL_EFFECT_COLOR;
+        /** `{gene, color}` pairs for the gene-color legend, sorted alphabetically. */
+        legendGenes() {
+            return Object.keys(this.geneColorMap || {})
+                .sort((a, b) => a.localeCompare(b))
+                .map((gene) => ({ gene, color: this.geneColorMap[gene] }));
+        },
+        selectedLegendGeneCount() {
+            const deselected = new Set(this.deselectedGenes || []);
+            return this.legendGenes.filter((entry) => !deselected.has(entry.gene))
+                .length;
+        },
+        recombinationBandFill() {
+            return VKS_TRACK_HIGHLIGHT_BAND_FILL;
+        },
+        recombinationBandMinRate() {
+            return VKS_RECOMB_SIGNAL_BAND_MIN_RATE;
         },
         isCompactPlot() {
             return Number(this.displayHeight) > 0 && Number(this.displayHeight) <= 36;
@@ -297,6 +450,9 @@ export default {
         },
         positionMarkers() {
             return this.plotMarkers?.positionMarkers || [];
+        },
+        geneRegionMarkers() {
+            return this.plotMarkers?.geneRegionMarkers || [];
         },
         dotMenuVariantId() {
             return this.dotMenuRow?.["Variant ID"] || "";
@@ -341,6 +497,13 @@ export default {
         },
         canPan() {
             return Boolean(this.region && this.plotRows?.length);
+        },
+        deselectedGeneSet() {
+            return new Set(
+                (this.deselectedGenes || [])
+                    .map((gene) => String(gene || "").trim())
+                    .filter(Boolean)
+            );
         },
         viewingRegionWidthLabel() {
             const widthBp = this.effectiveHalfWidthBp * 2;
@@ -440,12 +603,6 @@ export default {
                 bottom: `${connectorBottomGap}px`,
             };
         },
-        bridgeExonMarks() {
-            return computeBridgeExonMarks(this.bridgeGenes, this.highlightViewRegion);
-        },
-        bridgeViewGenes() {
-            return filterGenesOverlappingRegion(this.bridgeGenes, this.highlightViewRegion);
-        },
     },
     watch: {
         plotRows: {
@@ -466,6 +623,32 @@ export default {
         region: {
             handler() {
                 this.$nextTick(() => this.renderPlot());
+            },
+            deep: true,
+        },
+        geneColorMap: {
+            handler() {
+                this.renderPlot();
+            },
+            deep: true,
+        },
+        colorMode() {
+            this.renderPlot();
+        },
+        ldLoading(next, prev) {
+            if (prev && !next) {
+                this.renderPlot();
+            }
+        },
+        ldReferenceVariant() {
+            this.renderPlot();
+        },
+        hoveredLegendGene() {
+            this.renderPlot();
+        },
+        deselectedGenes: {
+            handler() {
+                this.renderPlot();
             },
             deep: true,
         },
@@ -520,6 +703,25 @@ export default {
         }
     },
     methods: {
+        onColorModeChange(event) {
+            const next = String(event?.target?.value || "").trim();
+            if (
+                next !== GP2_QTL_COLOR_MODE_GWAS_LD &&
+                next !== GP2_QTL_COLOR_MODE_QTL_GENE
+            ) {
+                return;
+            }
+            this.$emit("update:colorMode", next);
+        },
+        resolveQtlDotColor(row) {
+            if (this.isGwasLdColorMode) {
+                const ldScore = resolveRowLdScore(row, getLatestGp2LdScoreMap());
+                return getLdDotColor(ldScore);
+            }
+            return gp2QtlDotFillColor(
+                gp2QtlColorForGene(row?.Gene, this.geneColorMap)
+            );
+        },
         onResize() {
             this.renderPlot();
         },
@@ -596,8 +798,18 @@ export default {
             });
 
             const dotRadius = this.isCompactPlot ? 6 : VKS_DEFAULT_DOT_RADIUS;
+            const deselected = this.deselectedGeneSet;
+            const hoveredGene = String(this.hoveredLegendGene || "").trim();
             this.dotPositions = [];
             this.plotRows.forEach((row) => {
+                const gene = String(row.Gene || "").trim();
+                const isHovered = Boolean(hoveredGene) && gene === hoveredGene;
+                // Keep axes with an empty landscape when all genes are unchecked;
+                // hovering a legend gene still previews its dots.
+                if (deselected.has(gene) && !isHovered) {
+                    return;
+                }
+
                 const position = row.Position;
                 const negLog10 = row["-log10(P-Value)"];
                 if (
@@ -612,7 +824,8 @@ export default {
 
                 const xPos = xStart + (position - xMin) * xPosByPixel;
                 const yPos = yStart - (negLog10 - yMin) * yPosByPixel;
-                const dotColor = qtlDotColorForBeta(row.Beta);
+                const dotColor = this.resolveQtlDotColor(row);
+                const pointingUp = !(Number(row.Beta) < 0);
                 const variantId = row["Variant ID"];
                 const isStarred = isVariantStarred(this.starredVariants, variantId);
 
@@ -625,13 +838,30 @@ export default {
                 if (isStarred) {
                     renderStarDot(ctx, xPos, yPos, dotColor);
                 } else {
-                    renderPlotDot(ctx, xPos, yPos, dotColor, dotRadius);
+                    renderQtlTriangleDot(
+                        ctx,
+                        xPos,
+                        yPos,
+                        dotColor,
+                        dotRadius,
+                        pointingUp,
+                        isHovered
+                    );
                 }
             });
 
             renderPlotMarkerLines(ctx, {
                 starredVariants: this.starredVariants,
                 positionMarkers: this.positionMarkers,
+                visibleRegion,
+                margin,
+                plotWidth,
+                plotHeight,
+                canvasHeight,
+            });
+
+            renderGeneRegionXAxisBands(ctx, {
+                geneRegionMarkers: this.geneRegionMarkers,
                 visibleRegion,
                 margin,
                 plotWidth,
@@ -1051,10 +1281,16 @@ export default {
             }
 
             const row = hit.row;
+            const ldScore = this.isGwasLdColorMode
+                ? resolveRowLdScore(row, getLatestGp2LdScoreMap())
+                : null;
             tooltip.innerHTML = [
                 `<strong>${row["Variant ID"] || ""}</strong>`,
                 `P-value: ${row["P-Value"] ?? ""}`,
                 `Beta: ${row.Beta ?? ""}`,
+                ldScore != null && Number.isFinite(ldScore)
+                    ? `LD r²: ${ldScore.toFixed(3)}`
+                    : null,
                 row.Gene ? `Gene: ${row.Gene}` : null,
                 row.Tissue ? `Tissue: ${row.Tissue}` : null,
                 row.Dataset ? `Dataset: ${row.Dataset}` : null,
@@ -1077,6 +1313,26 @@ export default {
                 tooltip.classList.add("hidden");
             }
         },
+        onToggleGeneChecked(gene, event) {
+            const checked = Boolean(event?.target?.checked);
+            const next = new Set(this.deselectedGenes);
+            if (checked) {
+                next.delete(gene);
+            } else {
+                next.add(gene);
+            }
+            this.$emit(
+                "update:deselectedGenes",
+                this.legendGenes.map((entry) => entry.gene).filter((name) => next.has(name))
+            );
+        },
+        onToggleAllGenesChecked(event) {
+            const checked = Boolean(event?.target?.checked);
+            this.$emit(
+                "update:deselectedGenes",
+                checked ? [] : this.legendGenes.map((entry) => entry.gene)
+            );
+        },
     },
 };
 </script>
@@ -1091,10 +1347,82 @@ export default {
 }
 
 .gp2-qtl-region-plot-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
     text-align: left;
     padding: 4px 6px 14px;
     font-size: 12px;
     color: #333333;
+}
+
+.gp2-qtl-color-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 20px;
+    padding: 0 6px 10px;
+}
+
+.gp2-qtl-region-plot-gene-legend-wrap {
+    flex: 1 1 220px;
+    min-width: 0;
+    padding: 0;
+}
+
+.gp2-qtl-gene-legend-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 4px;
+    padding: 2px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--cfde-blue, #2c5c97);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.gp2-qtl-gene-legend-toggle:hover {
+    color: var(--cfde-ink, #1b365d);
+}
+
+.gp2-qtl-gene-legend-toggle-chevron {
+    display: inline-block;
+    width: 0.9em;
+    text-align: center;
+}
+
+.gp2-qtl-gene-legend-toggle-count {
+    margin-left: 4px;
+    font-weight: 600;
+    color: var(--cfde-muted, #6b6b6b);
+}
+
+.gp2-qtl-region-plot-gene-legend {
+    padding-top: 2px;
+    padding-bottom: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 6px;
+}
+
+.gp2-qtl-gene-legend-item {
+    cursor: pointer;
+}
+
+.gp2-qtl-gene-legend-item input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
+}
+
+.gp2-qtl-gene-legend-all {
+    padding-left: 10px;
+    border-left: 1px solid var(--cfde-border, #e6e1d6);
+    font-weight: 600;
 }
 
 .vks-legend-item {
@@ -1108,13 +1436,71 @@ export default {
     margin-right: 0;
 }
 
+.gp2-qtl-color-mode {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cfde-ink, #33363d);
+    cursor: pointer;
+}
+
+.gp2-qtl-color-mode-select {
+    margin: 0;
+    padding: 2px 6px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--cfde-ink, #33363d);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.gp2-qtl-region-plot-ld-legend {
+    padding-top: 0;
+}
+
 .plot-legend-dot {
     display: inline-block;
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     flex-shrink: 0;
     vertical-align: middle;
+}
+
+.plot-legend-band {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    vertical-align: middle;
+    border: 1px solid rgba(120, 120, 120, 0.6);
+}
+
+.plot-legend-triangle {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    flex-shrink: 0;
+    vertical-align: middle;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+}
+
+.plot-legend-triangle--up {
+    border-bottom: 10px solid #333333cc;
+}
+
+.plot-legend-triangle--down {
+    border-top: 10px solid #333333cc;
 }
 
 .gp2-qtl-region-plot-canvas {
@@ -1248,33 +1634,6 @@ export default {
 .gp2-view-region-bridge.is-active .gp2-view-region-bridge-top,
 .gp2-view-region-bridge.is-active .gp2-view-region-bridge-edge {
     background: #3b73b9;
-}
-
-.gp2-view-region-bridge-exon {
-    position: absolute;
-    top: 0;
-    height: 4px;
-    border-radius: 1px;
-    opacity: 0.85;
-    pointer-events: none;
-}
-
-.gp2-view-region-bridge-genes {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 2px 8px;
-    margin: 2px 0 0;
-    text-align: center;
-}
-
-.gp2-view-region-bridge-gene {
-    font-size: 11px;
-    font-weight: 700;
-    font-style: italic;
-    line-height: 1.25;
-    white-space: nowrap;
 }
 
 .gp2-qtl-region-plot-tooltip {
