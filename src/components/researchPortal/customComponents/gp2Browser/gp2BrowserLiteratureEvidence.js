@@ -2,15 +2,16 @@
  * GP2 Browser "Literature evidence" panel (Tools menu).
  *
  * Searches PubMed (NCBI E-utilities — esearch/esummary/efetch, no API key,
- * CORS-enabled) for the phenotype plus the genes this locus's AI-summary
- * digest already identified as relevant (lead variant, exon-resolved
- * missense genes, linked-vs-unlinked QTL contrasts) — reusing that pure
- * digest-building logic directly, not the AI summary action's LLM call, so
- * this panel doesn't depend on "Generate AI summary" having been run — and
- * unions in every gene from the Gene scores section for the search region.
- * If LD scores aren't available (the one thing that blocks the digest), falls
- * back to a simpler gene set (lead variant's exon-resolved gene(s) plus the
- * most significant QTL genes) and skips locus-specific cross-referencing.
+ * CORS-enabled; all calls share a ~3 req/s queue with 429 retry) for the
+ * phenotype plus the genes this locus's AI-summary digest already identified
+ * as relevant (lead variant, exon-resolved missense genes, linked-vs-unlinked
+ * QTL contrasts) — reusing that pure digest-building logic directly, not the
+ * AI summary action's LLM call, so this panel doesn't depend on "Generate AI
+ * summary" having been run — and unions in every gene from the Gene scores
+ * section for the search region. If LD scores aren't available (the one thing
+ * that blocks the digest), falls back to a simpler gene set (lead variant's
+ * exon-resolved gene(s) plus the most significant QTL genes) and skips
+ * locus-specific cross-referencing.
  *
  * Abstract-only (no PMC full text) for this version.
  */
@@ -32,6 +33,92 @@ export const GP2_LITERATURE_INITIAL_LIMIT = 30;
 export const GP2_LITERATURE_RESULT_LIMIT = 15;
 export const GP2_LITERATURE_LLM_PROVIDER = "bedrock";
 export const GP2_LITERATURE_ABSTRACT_MAX_CHARS = 2000;
+/**
+ * NCBI E-utilities without an API key is capped at ~3 requests/second.
+ * Serialize every PubMed call through one queue and space them out so gene
+ * score hit-count probes + paper fetches do not trip HTTP 429.
+ */
+const NCBI_MIN_INTERVAL_MS = 350;
+const NCBI_MAX_RETRIES = 4;
+let ncbiQueueTail = Promise.resolve();
+let ncbiNextAvailableAt = 0;
+
+function sleep(ms) {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
+}
+
+/**
+ * Shared NCBI fetch: global serial queue, min spacing, retry on 429/503.
+ * @param {string} url
+ * @param {{accept?: "json"|"text"}} [options]
+ */
+async function fetchNcbi(url, { accept = "json" } = {}) {
+    const run = async () => {
+        let lastError = null;
+        for (let attempt = 0; attempt <= NCBI_MAX_RETRIES; attempt++) {
+            const waitMs = Math.max(0, ncbiNextAvailableAt - Date.now());
+            if (waitMs) {
+                // eslint-disable-next-line no-await-in-loop
+                await sleep(waitMs);
+            }
+            ncbiNextAvailableAt = Date.now() + NCBI_MIN_INTERVAL_MS;
+
+            let resp;
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                resp = await fetch(url);
+            } catch (error) {
+                lastError =
+                    error instanceof Error
+                        ? error
+                        : new Error(String(error || "PubMed network error"));
+                if (attempt === NCBI_MAX_RETRIES) {
+                    throw lastError;
+                }
+                const backoff = Math.min(8000, 500 * 2 ** attempt);
+                ncbiNextAvailableAt = Date.now() + backoff;
+                // eslint-disable-next-line no-await-in-loop
+                await sleep(backoff);
+                continue;
+            }
+
+            if (resp.status === 429 || resp.status === 503) {
+                lastError = new Error(
+                    `PubMed rate limit (HTTP ${resp.status}). Please wait a moment and try again.`
+                );
+                if (attempt === NCBI_MAX_RETRIES) {
+                    throw lastError;
+                }
+                const retryAfterRaw = Number(resp.headers.get("Retry-After"));
+                const backoff =
+                    Number.isFinite(retryAfterRaw) && retryAfterRaw > 0
+                        ? Math.min(15000, retryAfterRaw * 1000)
+                        : Math.min(8000, 700 * 2 ** attempt);
+                ncbiNextAvailableAt = Date.now() + backoff;
+                // eslint-disable-next-line no-await-in-loop
+                await sleep(backoff);
+                continue;
+            }
+
+            if (!resp.ok) {
+                throw new Error(`PubMed request returned HTTP ${resp.status}.`);
+            }
+            // eslint-disable-next-line no-await-in-loop
+            return accept === "text" ? resp.text() : resp.json();
+        }
+        throw lastError || new Error("PubMed request failed.");
+    };
+
+    // Chain onto the queue so concurrent callers still respect spacing.
+    const next = ncbiQueueTail.then(run, run);
+    ncbiQueueTail = next.then(
+        () => undefined,
+        () => undefined
+    );
+    return next;
+}
 
 /** GP2 Browser only searches Parkinson's today; extend as more phenotypes are added. */
 const GP2_PHENOTYPE_PUBMED_SYNONYMS = {
@@ -392,11 +479,7 @@ async function fetchPubmedEsearch(term, limit = GP2_LITERATURE_RESULT_LIMIT, ret
     const url = `${PUBMED_BASE_URL}/esearch.fcgi?db=pubmed&retmode=json&retmax=${limit}&retstart=${retstart}&sort=relevance&term=${encodeURIComponent(
         term
     )}`;
-    const resp = await fetch(url);
-    if (!resp.ok) {
-        throw new Error(`PubMed esearch returned HTTP ${resp.status}.`);
-    }
-    const json = await resp.json();
+    const json = await fetchNcbi(url, { accept: "json" });
     const result = json?.esearchresult || {};
     const ids = Array.isArray(result.idlist) ? result.idlist : [];
     const countRaw = Number(result.count);
@@ -419,13 +502,21 @@ async function fetchPubmedHitCount(term) {
     }
 }
 
-/** Run async mappers in small chunks to stay near NCBI's ~3 req/s guidance. */
+/**
+ * Run async mappers one-at-a-time. NCBI traffic is also serialized inside
+ * {@link fetchNcbi}; keeping the mapper sequential avoids stacking work.
+ */
 async function mapInChunks(items, chunkSize, mapper) {
     const out = [];
-    for (let i = 0; i < items.length; i += chunkSize) {
-        const chunk = items.slice(i, i + chunkSize);
+    const size = Math.max(1, Number(chunkSize) || 1);
+    for (let i = 0; i < items.length; i += size) {
+        const chunk = items.slice(i, i + size);
         // eslint-disable-next-line no-await-in-loop
-        const part = await Promise.all(chunk.map(mapper));
+        const part = [];
+        for (let j = 0; j < chunk.length; j++) {
+            // eslint-disable-next-line no-await-in-loop
+            part.push(await mapper(chunk[j], i + j));
+        }
         out.push(...part);
     }
     return out;
@@ -460,7 +551,7 @@ export async function fetchGp2PubmedHitBreakdown({
         ...variantList.map((term) => ({ term, kind: "variant" })),
     ];
 
-    const byEntity = await mapInChunks(entitySpecs, 3, async ({ term, kind }) => {
+    const byEntity = await mapInChunks(entitySpecs, 1, async ({ term, kind }) => {
         const entityTerm = buildGp2PubmedQueryTerm({
             phenotype,
             genes: kind === "gene" ? [term] : [],
@@ -553,11 +644,7 @@ async function fetchPubmedEsummary(pmids) {
         return [];
     }
     const url = `${PUBMED_BASE_URL}/esummary.fcgi?db=pubmed&retmode=json&id=${pmids.join(",")}`;
-    const resp = await fetch(url);
-    if (!resp.ok) {
-        throw new Error(`PubMed esummary returned HTTP ${resp.status}.`);
-    }
-    const json = await resp.json();
+    const json = await fetchNcbi(url, { accept: "json" });
     const result = json?.result || {};
     return pmids
         .filter((id) => result[id])
@@ -604,11 +691,8 @@ async function fetchPubmedAbstracts(pmids) {
     const url = `${PUBMED_BASE_URL}/efetch.fcgi?db=pubmed&id=${pmids.join(
         ","
     )}&rettype=abstract&retmode=xml`;
-    const resp = await fetch(url);
-    if (!resp.ok) {
-        throw new Error(`PubMed efetch returned HTTP ${resp.status}.`);
-    }
-    return parseAbstractXml(await resp.text());
+    const xmlText = await fetchNcbi(url, { accept: "text" });
+    return parseAbstractXml(xmlText);
 }
 
 function trimAbstract(text, maxChars = GP2_LITERATURE_ABSTRACT_MAX_CHARS) {
@@ -1018,10 +1102,9 @@ export async function fetchGp2LiteraturePapersPage(
     let summaries;
     let abstractsByPmid;
     try {
-        [summaries, abstractsByPmid] = await Promise.all([
-            fetchPubmedEsummary(pmids),
-            fetchPubmedAbstracts(pmids),
-        ]);
+        // Sequential on purpose: both calls share the NCBI rate-limit queue.
+        summaries = await fetchPubmedEsummary(pmids);
+        abstractsByPmid = await fetchPubmedAbstracts(pmids);
     } catch (error) {
         return { ok: false, reason: "fetch-error", error };
     }
