@@ -24,7 +24,7 @@
                                 <div class="tabs-group">
                                     <div class="tabs-wrapper">
                                         <div class="tab">
-                                            Select a dataset
+                                            Select a cell type
                                         </div>
                                     </div>
                                     <div class="tabs-section-wrapper">
@@ -32,10 +32,9 @@
                                             <div class="flex-gap">
                                                 <div class="top-block">
                                                     <select class="form-control"
-                                                        v-model="$store.state.selectedDataset">
-                                                        <option value="">Select a dataset</option>
-                                                        <option v-for="dataset in $parent.datasets">
-                                                            {{ dataset }}
+                                                        v-model="$parent.selectedCellType">
+                                                        <option v-for="cellType in $parent.cellTypes">
+                                                            {{ cellType}}
                                                         </option>
                                                     </select>
                                                 </div>
@@ -46,7 +45,7 @@
                                 <div class="tabs-group">
                                     <div class="tabs-wrapper">
                                         <div class="tab">
-                                            Select a comparison
+                                            Select a dataset
                                         </div>
                                     </div>
                                     <div class="tabs-section-wrapper">
@@ -54,11 +53,10 @@
                                             <div  class="flex-gap">
                                                 <div class="top-block">
                                                     <select class="form-control"
-                                                        v-model="$store.state.selectedComparison">
-                                                        <option value="">Select a comparison</option>
-                                                        <option v-for="comp in $parent.comparisons"
-                                                            :value="comp">
-                                                            {{ $store.state.currentComparisons[comp] }}
+                                                        v-model="$store.state.selectedDataset">
+                                                        <option v-for="d in $parent.applicableDatasets"
+                                                            :value="d.dataset">
+                                                            {{ d.dataset }}
                                                         </option>
                                                     </select>
                                                 </div>

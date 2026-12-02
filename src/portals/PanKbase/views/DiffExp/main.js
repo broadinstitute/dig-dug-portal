@@ -120,6 +120,7 @@ new Vue({
             },
             volcanoYCondition: 0.05,
             volcanoXConditionGreater: 1.5,
+            selectedCellType: null
         };
     },
     computed: {
@@ -239,6 +240,32 @@ new Vue({
                 ];
             return label.split(/[^w]vs/)[0];
         },
+        annotatedDatasets(){
+            let prefix = this.findCommonPrefix(this.datasets);
+            console.log(prefix);
+            let cellTypes = this.datasets.map(d => {
+                let entry = {
+                    dataset: d,
+                    trimmed: d.slice(prefix.length),
+                }
+                return entry;
+            });
+            cellTypes.forEach(c => {
+                let splitPoint = c.trimmed.indexOf("_");
+                let cellType = splitPoint === -1 ? c.trimmed : c.trimmed.slice(splitPoint + 1);
+                c.cellType = cellType;
+            })
+            return cellTypes.sort();
+        },
+        cellTypes(){
+            return Array.from(new Set(this.annotatedDatasets.map(c => c.cellType)));
+        },
+        applicableDatasets(){
+            if (this.selectedCellType === null){
+                return [];
+            }
+            return this.annotatedDatasets.filter(d => d.cellType === this.selectedCellType);
+        }
     },
     async mounted() {
         console.log("is this thing on?");
@@ -327,6 +354,19 @@ new Vue({
                 return [];
             }
         },
+        findCommonPrefix(datasets){
+            let sortedDatasets = datasets.sort((a,b) => a.length - b.length);
+            for (let i = 0; i < sortedDatasets[0].length; i++){
+                let currentPrefix = sortedDatasets[0].slice(0, i);
+                for (let j = 0; j < sortedDatasets.length; j++){
+                    let matchPrefix = sortedDatasets[j].slice(0, i);
+                    if (currentPrefix !== matchPrefix){
+                        return sortedDatasets[0].slice(0, i - 1);
+                    }
+                }
+            }
+            return sortedDatasets[0];
+        }
     },
     watch: {
         async selectedDataset(newData, oldData) {
@@ -368,6 +408,11 @@ new Vue({
                 this.$store.state.selectedGene = newData;
             }
         },
+        cellTypes(newData){
+            if (this.selectedCellType === null){
+                this.selectedCellType = newData[0];
+            }
+        }
     },
 
     render(createElement, context) {
