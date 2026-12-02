@@ -264,8 +264,11 @@ new Vue({
     created() {},
     methods: {
         async init() {
+            let datasetSupplied = !!this.$store.state.selectedDataset;
             this.datasets = await this.getParams();
-            this.selectedCellType = this.cellTypes[0];
+            if (!datasetSupplied){
+                this.selectedCellType = this.cellTypes[0];
+            }
             if (!keyParams.gene) {
                 keyParams.set({ gene: this.$store.state.selectedGene });
             }
