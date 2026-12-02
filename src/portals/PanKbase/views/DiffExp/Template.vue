@@ -143,7 +143,7 @@
                                                             v-if="$parent.dataReady"
                                                             :zNormData="$parent.zNormData"
                                                             :samplesColumns="$parent.samplesColumns"
-                                                            :comparisonId="$parent.selectedComparison"
+                                                            :comparisonId="$store.state.selectedComparison"
                                                             :margin="$parent.margin"
                                                             :sampleColors="$parent.colors"
                                                             :plotHeight="$parent.plotHeight"
