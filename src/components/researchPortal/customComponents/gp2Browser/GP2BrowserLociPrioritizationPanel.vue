@@ -517,6 +517,7 @@
                 :locus-meta-formatter="locusMetaFormatter"
                 @navigate-region="$emit('navigate-region', $event)"
                 @toggle-pin="onTogglePin"
+                @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
             />
         </div>
     </div>

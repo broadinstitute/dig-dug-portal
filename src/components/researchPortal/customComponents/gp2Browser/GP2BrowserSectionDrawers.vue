@@ -92,6 +92,7 @@
                         :qtl-state="qtlState"
                         :plot-markers="plotMarkers"
                         :utils="utils"
+                        @toggle-star-variant="$emit('toggle-star-variant', $event)"
                     />
                     <VariantSifterCredibleSetsDrawer
                         v-else-if="openSection.id === 'credible-sets'"

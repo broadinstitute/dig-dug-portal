@@ -384,6 +384,10 @@ export function fallbackGeneNames({ associationRows = [], qtlRows = [], genes = 
     return Array.from(names);
 }
 
+/**
+ * NCBI esearch. Returns PMID page + total hit count for the term.
+ * Pass `limit: 0` for a count-only probe (no idlist).
+ */
 async function fetchPubmedEsearch(term, limit = GP2_LITERATURE_RESULT_LIMIT, retstart = 0) {
     const url = `${PUBMED_BASE_URL}/esearch.fcgi?db=pubmed&retmode=json&retmax=${limit}&retstart=${retstart}&sort=relevance&term=${encodeURIComponent(
         term
@@ -393,8 +397,155 @@ async function fetchPubmedEsearch(term, limit = GP2_LITERATURE_RESULT_LIMIT, ret
         throw new Error(`PubMed esearch returned HTTP ${resp.status}.`);
     }
     const json = await resp.json();
-    const ids = json?.esearchresult?.idlist;
-    return Array.isArray(ids) ? ids : [];
+    const result = json?.esearchresult || {};
+    const ids = Array.isArray(result.idlist) ? result.idlist : [];
+    const countRaw = Number(result.count);
+    return {
+        ids,
+        count: Number.isFinite(countRaw) ? countRaw : ids.length,
+    };
+}
+
+/** Count-only PubMed esearch (retmax=0). Returns null on failure. */
+async function fetchPubmedHitCount(term) {
+    if (!term) {
+        return null;
+    }
+    try {
+        const { count } = await fetchPubmedEsearch(term, 0, 0);
+        return Number.isFinite(count) ? count : null;
+    } catch (_error) {
+        return null;
+    }
+}
+
+/** Run async mappers in small chunks to stay near NCBI's ~3 req/s guidance. */
+async function mapInChunks(items, chunkSize, mapper) {
+    const out = [];
+    for (let i = 0; i < items.length; i += chunkSize) {
+        const chunk = items.slice(i, i + chunkSize);
+        // eslint-disable-next-line no-await-in-loop
+        const part = await Promise.all(chunk.map(mapper));
+        out.push(...part);
+    }
+    return out;
+}
+
+/**
+ * Total hits for the combined LE query, plus per-gene / lead-variant counts
+ * (each entity AND phenotype synonyms, same Title/Abstract fields).
+ */
+export async function fetchGp2PubmedHitBreakdown({
+    phenotype,
+    genes = [],
+    variants = [],
+    combinedTerm = null,
+} = {}) {
+    const geneList = Array.from(
+        new Set((genes || []).map((gene) => String(gene || "").trim()).filter(Boolean))
+    );
+    const variantList = Array.from(
+        new Set(
+            (variants || []).map((value) => String(value || "").trim()).filter(Boolean)
+        )
+    );
+
+    let total = null;
+    if (combinedTerm) {
+        total = await fetchPubmedHitCount(combinedTerm);
+    }
+
+    const entitySpecs = [
+        ...geneList.map((term) => ({ term, kind: "gene" })),
+        ...variantList.map((term) => ({ term, kind: "variant" })),
+    ];
+
+    const byEntity = await mapInChunks(entitySpecs, 3, async ({ term, kind }) => {
+        const entityTerm = buildGp2PubmedQueryTerm({
+            phenotype,
+            genes: kind === "gene" ? [term] : [],
+            variants: kind === "variant" ? [term] : [],
+        });
+        const count = entityTerm ? await fetchPubmedHitCount(entityTerm) : null;
+        return { term, kind, count };
+    });
+
+    // If the combined probe failed, fall back to summing entity counts when all known.
+    if (total == null) {
+        const counts = byEntity.map((entry) => entry.count);
+        if (counts.length && counts.every((value) => Number.isFinite(value))) {
+            total = counts.reduce((sum, value) => sum + value, 0);
+        }
+    }
+
+    return {
+        total: Number.isFinite(total) ? total : null,
+        byEntity,
+    };
+}
+
+export function emptyGp2PubmedHits() {
+    return {
+        total: null,
+        byEntity: [],
+    };
+}
+
+/**
+ * Attach per-gene PubMed hit counts (phenotype AND gene Title/Abstract) onto
+ * gene-scoring rows as `PubMed_Hits`. Failures leave the field null.
+ */
+export async function attachGp2GeneScorePubmedHits(rows = [], phenotype = null) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length || !String(phenotype || "").trim()) {
+        return list.map((row) => ({
+            ...row,
+            PubMed_Hits: row?.PubMed_Hits ?? null,
+        }));
+    }
+    const genes = Array.from(
+        new Set(
+            list
+                .map((row) => String(row?.Gene || "").trim())
+                .filter(Boolean)
+        )
+    );
+    if (!genes.length) {
+        return list.map((row) => ({ ...row, PubMed_Hits: null }));
+    }
+
+    let byEntity = [];
+    try {
+        const breakdown = await fetchGp2PubmedHitBreakdown({
+            phenotype,
+            genes,
+            variants: [],
+            combinedTerm: null,
+        });
+        byEntity = breakdown?.byEntity || [];
+    } catch (_error) {
+        byEntity = [];
+    }
+
+    const counts = new Map();
+    byEntity.forEach((entry) => {
+        const gene = String(entry?.term || "").trim();
+        if (!gene) {
+            return;
+        }
+        counts.set(
+            gene,
+            Number.isFinite(Number(entry?.count)) ? Number(entry.count) : null
+        );
+    });
+
+    return list.map((row) => {
+        const gene = String(row?.Gene || "").trim();
+        return {
+            ...row,
+            PubMed_Hits: gene && counts.has(gene) ? counts.get(gene) : null,
+        };
+    });
 }
 
 async function fetchPubmedEsummary(pmids) {
@@ -843,21 +994,25 @@ export function parseGp2LiteratureResponse(raw, { papers = [] } = {}) {
  * {@link GP2_LITERATURE_INITIAL_LIMIT}) and for "Show next 15" pages
  * ({@link GP2_LITERATURE_RESULT_LIMIT}), which reuse the same term/gene set
  * rather than re-resolving genes.
- * Returns `{ ok: false, reason: "fetch-error", error }` or `{ ok: true, papers }`.
+ * Returns `{ ok: false, reason: "fetch-error", error }` or
+ * `{ ok: true, papers, totalCount }`.
  */
 export async function fetchGp2LiteraturePapersPage(
     term,
     { retstart = 0, limit = GP2_LITERATURE_RESULT_LIMIT } = {}
 ) {
-    let pmids;
+    let search;
     try {
-        pmids = await fetchPubmedEsearch(term, limit, retstart);
+        search = await fetchPubmedEsearch(term, limit, retstart);
     } catch (error) {
         return { ok: false, reason: "fetch-error", error };
     }
 
+    const pmids = search?.ids || [];
+    const totalCount = Number.isFinite(search?.count) ? search.count : null;
+
     if (!pmids.length) {
-        return { ok: true, papers: [] };
+        return { ok: true, papers: [], totalCount: totalCount ?? 0 };
     }
 
     let summaries;
@@ -876,7 +1031,7 @@ export async function fetchGp2LiteraturePapersPage(
         abstract: abstractsByPmid.get(paper.pmid) || "",
     }));
 
-    return { ok: true, papers };
+    return { ok: true, papers, totalCount };
 }
 
 /**
@@ -965,6 +1120,25 @@ export async function fetchGp2LiteraturePapers({
         return pageResult;
     }
 
+    // Always break out the lead variant for hit counts, even when AI-on
+    // search terms are gene-only (digest path does not OR the rsID into the query).
+    const hitVariants = variantsSearched.length
+        ? variantsSearched
+        : leadVariantSearchTerms(associationRows);
+    const pubmedHits = await fetchGp2PubmedHitBreakdown({
+        phenotype,
+        genes: geneNames,
+        variants: hitVariants,
+        // Prefer the count from the papers page search when present.
+        combinedTerm:
+            pageResult.totalCount == null || !Number.isFinite(pageResult.totalCount)
+                ? term
+                : null,
+    });
+    if (Number.isFinite(pageResult.totalCount)) {
+        pubmedHits.total = pageResult.totalCount;
+    }
+
     const highlightTerms = buildGp2LiteratureHighlightTerms({
         genes: geneNames,
         variants: variantsSearched,
@@ -983,6 +1157,7 @@ export async function fetchGp2LiteraturePapers({
         usedLocusDigest,
         variantsSearched,
         highlightTerms,
+        pubmedHits,
         aiSupport: Boolean(aiSupport),
     };
 }

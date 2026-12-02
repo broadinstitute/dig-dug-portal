@@ -106,6 +106,65 @@
                                 >
                                     {{ section.description }}
                                 </span>
+                                <div
+                                    v-if="section.id === 'qtl-evidences'"
+                                    class="vks-settings-section-nested"
+                                    :class="{
+                                        'is-disabled': !isVisible('qtl-evidences'),
+                                    }"
+                                >
+                                    <label class="vks-settings-suggest-label">
+                                        <input
+                                            type="checkbox"
+                                            :checked="qtlLoadWithSearch"
+                                            :disabled="!isVisible('qtl-evidences')"
+                                            @change="onQtlLoadWithSearchChange"
+                                        />
+                                        <span>Load data with search</span>
+                                    </label>
+                                    <label
+                                        class="vks-settings-nested-field"
+                                        for="vks-settings-qtl-default-type"
+                                    >
+                                        Default type
+                                        <select
+                                            id="vks-settings-qtl-default-type"
+                                            class="vks-settings-project-select"
+                                            :value="qtlDefaultType"
+                                            :disabled="!isVisible('qtl-evidences')"
+                                            @change="onQtlDefaultTypeChange"
+                                        >
+                                            <option
+                                                v-for="type in qtlTypeOptions"
+                                                :key="`qtl-type-${type}`"
+                                                :value="type"
+                                            >
+                                                {{ type }}
+                                            </option>
+                                        </select>
+                                    </label>
+                                    <label
+                                        class="vks-settings-nested-field"
+                                        for="vks-settings-qtl-default-tissue"
+                                    >
+                                        Default tissue
+                                        <select
+                                            id="vks-settings-qtl-default-tissue"
+                                            class="vks-settings-project-select"
+                                            :value="qtlDefaultTissue"
+                                            :disabled="!isVisible('qtl-evidences')"
+                                            @change="onQtlDefaultTissueChange"
+                                        >
+                                            <option
+                                                v-for="tissue in qtlTissueOptions"
+                                                :key="`qtl-tissue-${tissue}`"
+                                                :value="tissue"
+                                            >
+                                                {{ tissue }}
+                                            </option>
+                                        </select>
+                                    </label>
+                                </div>
                             </li>
                         </ul>
                     </section>
@@ -239,6 +298,10 @@ import { LD_SERVER_DEFAULTS } from "../kpVariantSifter/variantSifterLdServer.js"
 import { GP2_BROWSER_SECTIONS } from "./gp2BrowserSections.js";
 import { GP2_GENOME_BUILD } from "./gp2BrowserLdServer.js";
 import {
+    GP2_QTL_TISSUE_OPTIONS,
+    GP2_QTL_TYPE_OPTIONS,
+} from "./gp2BrowserQtlApi.js";
+import {
     listVksProjects,
     normalizeProjectId,
     VKS_PROJECT_DEFAULT_ID,
@@ -295,12 +358,26 @@ export default {
             type: Boolean,
             default: true,
         },
+        qtlLoadWithSearch: {
+            type: Boolean,
+            default: true,
+        },
+        qtlDefaultType: {
+            type: String,
+            default: () => GP2_QTL_TYPE_OPTIONS[0] || "",
+        },
+        qtlDefaultTissue: {
+            type: String,
+            default: () => GP2_QTL_TISSUE_OPTIONS[0] || "",
+        },
     },
     data() {
         return {
             tabs: VKS_SETTINGS_TABS,
             activeTab: "settings",
             projectOptions: listVksProjects(),
+            qtlTypeOptions: GP2_QTL_TYPE_OPTIONS,
+            qtlTissueOptions: GP2_QTL_TISSUE_OPTIONS,
         };
     },
     computed: {
@@ -378,6 +455,24 @@ export default {
             this.$emit(
                 "update:refetchAssociationsOnZoom",
                 Boolean(event?.target?.checked)
+            );
+        },
+        onQtlLoadWithSearchChange(event) {
+            this.$emit(
+                "update:qtlLoadWithSearch",
+                Boolean(event?.target?.checked)
+            );
+        },
+        onQtlDefaultTypeChange(event) {
+            this.$emit(
+                "update:qtlDefaultType",
+                String(event?.target?.value || "").trim()
+            );
+        },
+        onQtlDefaultTissueChange(event) {
+            this.$emit(
+                "update:qtlDefaultTissue",
+                String(event?.target?.value || "").trim()
             );
         },
         onToggleSection(sectionId, event) {
@@ -538,6 +633,35 @@ export default {
     font-size: 0.78rem;
     color: #69727c;
     line-height: 1.4;
+}
+
+.vks-settings-section-nested {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 10px 0 2px 1.5rem;
+    padding: 10px 12px;
+    border-left: 2px solid #e6e1d6;
+    background: #faf9f7;
+    border-radius: 0 8px 8px 0;
+}
+
+.vks-settings-section-nested.is-disabled {
+    opacity: 0.55;
+}
+
+.vks-settings-nested-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--cfde-ink, #33363d);
+}
+
+.vks-settings-nested-field .vks-settings-project-select {
+    max-width: 220px;
 }
 
 .vks-settings-api-item {

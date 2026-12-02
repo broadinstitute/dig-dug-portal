@@ -98,6 +98,7 @@
                                 :class="{ 'is-dot-hover': Boolean(hoveredVariantId) }"
                                 @mousemove="onPlotMouseMove('beta', $event)"
                                 @mouseleave="onPlotMouseLeave('beta')"
+                                @click="onPlotClick('beta', $event)"
                             ></canvas>
                             <div
                                 ref="betaTooltip"
@@ -119,6 +120,7 @@
                                 :class="{ 'is-dot-hover': Boolean(hoveredVariantId) }"
                                 @mousemove="onPlotMouseMove('pval', $event)"
                                 @mouseleave="onPlotMouseLeave('pval')"
+                                @click="onPlotClick('pval', $event)"
                             ></canvas>
                             <div
                                 ref="pvalTooltip"
@@ -129,7 +131,9 @@
                 </div>
                 <GP2BrowserGwasVsQtlTable
                     :rows="comparePoints"
+                    :starred-variant-ids="starredVariantIds"
                     :utils="utils"
+                    @toggle-star-variant="$emit('toggle-star-variant', $event)"
                 />
             </template>
         </template>
@@ -148,8 +152,10 @@ import {
     addMissingStarredAssociationRows,
     stripZoomRefetchedRows,
 } from "./gp2BrowserAssociationsDownsample.js";
+import plotUtils from "@/utils/plotUtils.js";
 import { getLdDotColor } from "../kpVariantSifter/variantSifterPlotShared.js";
 import { clampAnchoredPopupPosition } from "../kpVariantSifter/variantSifterPopupPosition.js";
+import { isVariantStarred } from "../kpVariantSifter/variantSifterPlotMarkers.js";
 import GP2BrowserGwasVsQtlTable from "./GP2BrowserGwasVsQtlTable.vue";
 
 const PLOT_MARGIN = { top: 20, right: 20, bottom: 44, left: 56 };
@@ -157,6 +163,25 @@ const PLOT_SIZE_PX = 400;
 const DOT_RADIUS = 3.5;
 const HIT_RADIUS = 7;
 const HOVER_STROKE = "#FF0000";
+/** Match Associations star/dot proportion, sized for this CSS-pixel scatter. */
+const STAR_OUTER_RADIUS = DOT_RADIUS * 1.4;
+const STAR_INNER_RADIUS = DOT_RADIUS * 0.85;
+const STAR_SPIKES = 5;
+
+function renderCompareStarDot(ctx, x, y, color) {
+    // plotUtils.renderStar(ctx, cx, cy, spikes, outerR, innerR, stroke, fill)
+    // Keep spikes as an integer — fractional counts leave a stray spike.
+    plotUtils.renderStar(
+        ctx,
+        x,
+        y,
+        STAR_SPIKES,
+        STAR_OUTER_RADIUS,
+        STAR_INNER_RADIUS,
+        color,
+        color
+    );
+}
 
 function niceExtent(values, padFraction = 0.08) {
     const finite = values.filter((value) => Number.isFinite(value));
@@ -215,6 +240,9 @@ export default {
     data() {
         return {
             hoveredVariantId: null,
+            hoveredPlotKey: null,
+            hoverTooltipX: 0,
+            hoverTooltipY: 0,
             betaDotPositions: [],
             pvalDotPositions: [],
         };
@@ -274,6 +302,14 @@ export default {
                 this.filteredQtlRows
             );
         },
+        starredVariantIds() {
+            return (this.plotMarkers?.starredVariants || [])
+                .map((entry) => String(entry?.variantId || "").trim())
+                .filter(Boolean);
+        },
+        starredVariants() {
+            return this.plotMarkers?.starredVariants || [];
+        },
     },
     watch: {
         comparePoints: {
@@ -286,31 +322,102 @@ export default {
         hoveredVariantId() {
             this.renderPlots();
         },
+        starredVariantIds() {
+            this.$nextTick(() => {
+                this.renderPlots();
+                this.refreshHoveredTooltip();
+            });
+        },
     },
     mounted() {
         this.$nextTick(() => this.renderPlots());
     },
     methods: {
+        pointVariantId(point) {
+            return String(
+                point?.["Variant ID"] || point?.variantId || ""
+            ).trim();
+        },
+        isPointStarred(point) {
+            return isVariantStarred(
+                this.starredVariants,
+                this.pointVariantId(point)
+            );
+        },
+        findPointByVariantId(variantId) {
+            const id = String(variantId || "").trim();
+            if (!id) {
+                return null;
+            }
+            return (
+                this.comparePoints.find(
+                    (point) => this.pointVariantId(point) === id
+                ) || null
+            );
+        },
         onPlotMouseMove(plotKey, event) {
             const positions =
                 plotKey === "beta" ? this.betaDotPositions : this.pvalDotPositions;
             const hit = this.findDotAt(positions, event.offsetX, event.offsetY);
-            const nextId = hit?.point?.variantId
-                ? String(hit.point.variantId)
-                : null;
+            const nextId = hit?.point ? this.pointVariantId(hit.point) : null;
             if (nextId !== this.hoveredVariantId) {
                 this.hoveredVariantId = nextId;
             }
             if (hit?.point) {
+                this.hoveredPlotKey = plotKey;
+                this.hoverTooltipX = event.offsetX;
+                this.hoverTooltipY = event.offsetY;
                 this.showTooltip(plotKey, hit.point, event.offsetX, event.offsetY);
             } else {
+                this.hoveredPlotKey = null;
                 this.hideTooltip(plotKey);
             }
         },
         onPlotMouseLeave(plotKey) {
             this.hoveredVariantId = null;
+            this.hoveredPlotKey = null;
             this.hideTooltip(plotKey);
             this.hideTooltip(plotKey === "beta" ? "pval" : "beta");
+        },
+        onPlotClick(plotKey, event) {
+            const positions =
+                plotKey === "beta" ? this.betaDotPositions : this.pvalDotPositions;
+            const hit = this.findDotAt(positions, event.offsetX, event.offsetY);
+            if (!hit?.point) {
+                return;
+            }
+            this.hoveredPlotKey = plotKey;
+            this.hoverTooltipX = event.offsetX;
+            this.hoverTooltipY = event.offsetY;
+            this.toggleStarForPoint(hit.point);
+        },
+        toggleStarForPoint(point) {
+            const variantId = this.pointVariantId(point);
+            if (!variantId) {
+                return;
+            }
+            this.$emit("toggle-star-variant", {
+                ...point,
+                "Variant ID": variantId,
+                Position: Number.isFinite(Number(point?.Position))
+                    ? Number(point.Position)
+                    : null,
+            });
+        },
+        refreshHoveredTooltip() {
+            if (!this.hoveredPlotKey || !this.hoveredVariantId) {
+                return;
+            }
+            const point = this.findPointByVariantId(this.hoveredVariantId);
+            if (!point) {
+                return;
+            }
+            this.showTooltip(
+                this.hoveredPlotKey,
+                point,
+                this.hoverTooltipX,
+                this.hoverTooltipY
+            );
         },
         tooltipRef(plotKey) {
             return plotKey === "beta" ? this.$refs.betaTooltip : this.$refs.pvalTooltip;
@@ -343,6 +450,7 @@ export default {
             if (!tooltip || !wrap || !point) {
                 return;
             }
+            const starred = this.isPointStarred(point);
             tooltip.innerHTML = [
                 `<strong>${point.variantId || ""}</strong>`,
                 `GWAS β: ${this.formatTooltipNumber(point.gwasBeta)}`,
@@ -353,6 +461,9 @@ export default {
                 point.gene ? `Gene: ${point.gene}` : null,
                 point.tissue ? `Tissue: ${point.tissue}` : null,
                 point.dataset ? `Dataset: ${point.dataset}` : null,
+                starred
+                    ? `<em>Click to unstar variant</em>`
+                    : `<em>Click to star variant</em>`,
             ]
                 .filter(Boolean)
                 .join("<br />");
@@ -508,13 +619,28 @@ export default {
                 const x = xScale(point[xKey]);
                 const y = yScale(point[yKey]);
                 positions.push({ x, y, point });
-                ctx.beginPath();
-                ctx.arc(x, y, DOT_RADIUS, 0, Math.PI * 2);
-                ctx.fillStyle = getLdDotColor(point.ldScore);
-                ctx.fill();
-                if (hovered && String(point.variantId || "").trim() === hovered) {
+                const color = getLdDotColor(point.ldScore);
+                const variantId = this.pointVariantId(point);
+                const starred = isVariantStarred(this.starredVariants, variantId);
+                if (starred) {
+                    renderCompareStarDot(ctx, x, y, color);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(x, y, DOT_RADIUS, 0, Math.PI * 2);
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                }
+                if (hovered && variantId === hovered) {
                     ctx.lineWidth = 1.5;
                     ctx.strokeStyle = HOVER_STROKE;
+                    ctx.beginPath();
+                    ctx.arc(
+                        x,
+                        y,
+                        starred ? STAR_OUTER_RADIUS + 1.5 : DOT_RADIUS,
+                        0,
+                        Math.PI * 2
+                    );
                     ctx.stroke();
                 }
             });

@@ -26,6 +26,14 @@
                     >
                         <thead>
                             <tr>
+                                <th class="gp2-gwas-vs-qtl-star-th">
+                                    <b-icon
+                                        :icon="showStarredOnly ? 'star-fill' : 'star'"
+                                        style="color: #ffcc00; cursor: pointer"
+                                        title="Show starred only"
+                                        @click="showStarredOnly = !showStarredOnly"
+                                    ></b-icon>
+                                </th>
                                 <th
                                     v-for="column in visibleTableColumns"
                                     :key="column"
@@ -42,6 +50,23 @@
                                 v-for="(row, rowIndex) in pagedRows"
                                 :key="rowKey(row, rowIndex)"
                             >
+                                <td class="gp2-gwas-vs-qtl-star-td">
+                                    <b-icon
+                                        :icon="isStarred(row) ? 'star-fill' : 'star'"
+                                        :style="{
+                                            color: isStarred(row)
+                                                ? '#ffcc00'
+                                                : '#aaaaaa',
+                                            cursor: 'pointer',
+                                        }"
+                                        :title="
+                                            isStarred(row)
+                                                ? 'Unstar variant'
+                                                : 'Star variant'
+                                        "
+                                        @click="toggleStar(row)"
+                                    ></b-icon>
+                                </td>
                                 <td
                                     v-for="column in visibleTableColumns"
                                     :key="`${rowKey(row, rowIndex)}-${column}`"
@@ -94,6 +119,10 @@ export default {
             type: Array,
             default: () => [],
         },
+        starredVariantIds: {
+            type: Array,
+            default: () => [],
+        },
         utils: {
             type: Object,
             default: null,
@@ -106,6 +135,7 @@ export default {
             sortKey: "GWAS −log10(P)",
             sortDirection: "desc",
             visibleColumns: {},
+            showStarredOnly: false,
         };
     },
     computed: {
@@ -117,8 +147,21 @@ export default {
                 (column) => this.visibleColumns[column] !== false
             );
         },
+        starredIdSet() {
+            return new Set(
+                (this.starredVariantIds || [])
+                    .map((id) => String(id || "").trim())
+                    .filter(Boolean)
+            );
+        },
+        starredFilteredRows() {
+            if (!this.showStarredOnly) {
+                return this.rows || [];
+            }
+            return (this.rows || []).filter((row) => this.isStarred(row));
+        },
         sortedRows() {
-            const sourceRows = this.rows || [];
+            const sourceRows = this.starredFilteredRows;
             const key = this.sortKey;
             const ascending = this.sortDirection === "asc";
             if (!key) {
@@ -189,6 +232,9 @@ export default {
         rows() {
             this.currentPage = 1;
         },
+        showStarredOnly() {
+            this.currentPage = 1;
+        },
         perPageNumber() {
             this.currentPage = 1;
         },
@@ -213,6 +259,11 @@ export default {
                 rowIndex,
             ].join("|");
         },
+        rowVariantId(row) {
+            return String(
+                row?.["Variant ID"] || row?.variantId || row?.varId || ""
+            ).trim();
+        },
         getColumnId(label) {
             return String(label || "").replace(/\W/g, "").toLowerCase();
         },
@@ -231,6 +282,24 @@ export default {
                 this.sortDirection = "asc";
             }
             this.currentPage = 1;
+        },
+        isStarred(row) {
+            const id = this.rowVariantId(row);
+            return Boolean(id) && this.starredIdSet.has(id);
+        },
+        toggleStar(row) {
+            const variantId = this.rowVariantId(row);
+            if (!variantId) {
+                return;
+            }
+            this.$emit("toggle-star-variant", {
+                ...row,
+                "Variant ID": variantId,
+                Position:
+                    Number.isFinite(Number(row?.Position))
+                        ? Number(row.Position)
+                        : null,
+            });
         },
         finiteNumber(value) {
             const number = Number(value);
@@ -367,6 +436,13 @@ export default {
     top: 0;
     z-index: 1;
     background: #f7f7f7;
+}
+
+.gp2-gwas-vs-qtl-star-th,
+.gp2-gwas-vs-qtl-star-td {
+    width: 28px;
+    text-align: center;
+    vertical-align: middle;
 }
 
 .research-data-table >>> thead > tr > th.sortable-th {

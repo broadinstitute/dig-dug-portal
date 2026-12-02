@@ -81,6 +81,7 @@
                         :rows="genePrioritizationState.rows"
                         :search-region="searchRegion"
                         @navigate-region="$emit('navigate-region', $event)"
+                        @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
                     />
                 </template>
                 <template v-else-if="panelId === 'genePrioritization'">
@@ -173,6 +174,7 @@
                             :genes-searched="literatureEvidenceState.genesSearched"
                             :variants-searched="literatureEvidenceState.variantsSearched"
                             :highlight-terms="literatureEvidenceState.highlightTerms"
+                            :pubmed-hits="literatureEvidenceState.pubmedHits"
                             :ai-support="literatureEvidenceState.aiSupport"
                             :gene-reasons="literatureEvidenceState.geneReasons"
                             :digest-findings="literatureEvidenceState.digestFindings"

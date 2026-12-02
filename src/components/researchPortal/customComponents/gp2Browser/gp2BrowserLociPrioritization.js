@@ -361,7 +361,10 @@ export function buildGp2LociPrioritizationModel(
 
     return {
         loci,
-        evidenceRows: GP2_LOCUS_SUMMARY_EVIDENCE_ROWS,
+        // Workspace Gene scores owns PubMed hit loading; omit that row here.
+        evidenceRows: GP2_LOCUS_SUMMARY_EVIDENCE_ROWS.filter(
+            (row) => row.field !== "PubMed_Hits"
+        ),
         chromosomes: Array.from(
             new Set(loci.map((locus) => locus.chromosome).filter(Boolean))
         ).sort(

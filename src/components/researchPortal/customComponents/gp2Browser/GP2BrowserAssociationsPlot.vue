@@ -41,6 +41,7 @@
                         :visible-fields="geneScoresState.visibleFields"
                         :gene-region-markers="plotMarkers?.geneRegionMarkers || []"
                         @toggle-gene-region="$emit('toggle-gene-region', $event)"
+                        @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
                     />
                 </div>
                 <div v-if="showGwasCeAssociationsSection" class="vks-plot-section">

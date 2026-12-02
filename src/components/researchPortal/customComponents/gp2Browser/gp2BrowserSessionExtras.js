@@ -25,7 +25,7 @@ import {
     describeGp2LocusDigestFindings,
     geneSearchPlanFromAiSummaryDigest,
 } from "./gp2BrowserLiteratureEvidence.js";
-import { gp2DefaultGeneScoreVisibleFields } from "./gp2BrowserLocusSummaryApi.js";
+import { normalizeGp2GeneScoreVisibleFields } from "./gp2BrowserLocusSummaryApi.js";
 
 export function buildGp2SessionExtras({
     qtlState,
@@ -37,9 +37,15 @@ export function buildGp2SessionExtras({
     viewingCenterBp,
     viewingRegionWidthBp,
     enableAiSupport = true,
+    qtlLoadWithSearch = true,
+    qtlDefaultType = "",
+    qtlDefaultTissue = "",
 }) {
     return {
         enableAiSupport: enableAiSupport !== false,
+        qtlLoadWithSearch: qtlLoadWithSearch !== false,
+        qtlDefaultType: qtlDefaultType ? String(qtlDefaultType) : "",
+        qtlDefaultTissue: qtlDefaultTissue ? String(qtlDefaultTissue) : "",
         qtl: {
             rawRows: qtlState?.rawRows || [],
             selectedTypes: qtlState?.selectedTypes || [],
@@ -51,9 +57,9 @@ export function buildGp2SessionExtras({
         geneScores: {
             rows: geneScoresState?.rows || [],
             loadedKey: geneScoresState?.loadedKey || null,
-            visibleFields: Array.isArray(geneScoresState?.visibleFields)
-                ? geneScoresState.visibleFields.slice()
-                : gp2DefaultGeneScoreVisibleFields(),
+            visibleFields: normalizeGp2GeneScoreVisibleFields(
+                geneScoresState?.visibleFields
+            ),
         },
         assistant: {
             threadEntries: assistantState?.threadEntries || [],
@@ -67,6 +73,10 @@ export function buildGp2SessionExtras({
                   genesSearched: literatureEvidenceState.genesSearched || [],
                   variantsSearched: literatureEvidenceState.variantsSearched || [],
                   highlightTerms: literatureEvidenceState.highlightTerms || [],
+                  pubmedHits: literatureEvidenceState.pubmedHits || {
+                      total: null,
+                      byEntity: [],
+                  },
                   aiSupport: Boolean(literatureEvidenceState.aiSupport),
                   geneReasons: literatureEvidenceState.geneReasons || [],
                   digestFindings: literatureEvidenceState.digestFindings || [],
@@ -112,11 +122,19 @@ export function restoreGp2SessionExtras(payload) {
             typeof geneScores.loadedKey === "string" && geneScores.loadedKey
                 ? geneScores.loadedKey
                 : null,
-        geneScoresVisibleFields: Array.isArray(geneScores.visibleFields)
-            ? geneScores.visibleFields.slice()
-            : gp2DefaultGeneScoreVisibleFields(),
+        geneScoresVisibleFields: normalizeGp2GeneScoreVisibleFields(
+            geneScores.visibleFields
+        ),
         // Default on when the field is absent (older session exports).
         enableAiSupport: gp2.enableAiSupport !== false,
+        // Default on when absent so restored/older sessions match the new Settings default.
+        qtlLoadWithSearch: gp2.qtlLoadWithSearch !== false,
+        qtlDefaultType:
+            typeof gp2.qtlDefaultType === "string" ? gp2.qtlDefaultType.trim() : "",
+        qtlDefaultTissue:
+            typeof gp2.qtlDefaultTissue === "string"
+                ? gp2.qtlDefaultTissue.trim()
+                : "",
         assistantThreadEntries: Array.isArray(gp2.assistant?.threadEntries)
             ? gp2.assistant.threadEntries
             : [],
@@ -161,6 +179,22 @@ export function restoreGp2SessionExtras(payload) {
                       highlightTerms: Array.isArray(literatureEvidence.highlightTerms)
                           ? literatureEvidence.highlightTerms
                           : [],
+                      pubmedHits:
+                          literatureEvidence.pubmedHits &&
+                          typeof literatureEvidence.pubmedHits === "object"
+                              ? {
+                                    total: Number.isFinite(
+                                        Number(literatureEvidence.pubmedHits.total)
+                                    )
+                                        ? Number(literatureEvidence.pubmedHits.total)
+                                        : null,
+                                    byEntity: Array.isArray(
+                                        literatureEvidence.pubmedHits.byEntity
+                                    )
+                                        ? literatureEvidence.pubmedHits.byEntity
+                                        : [],
+                                }
+                              : { total: null, byEntity: [] },
                       aiSupport: Boolean(literatureEvidence.aiSupport),
                       geneReasons,
                       digestFindings,

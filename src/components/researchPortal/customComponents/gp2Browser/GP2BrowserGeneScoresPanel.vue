@@ -112,7 +112,28 @@
                                 :key="cell.key"
                                 class="gp2-gene-scores-cell"
                             >
+                                <button
+                                    v-if="isPubmedHitsCell(cell)"
+                                    type="button"
+                                    class="gp2-gene-scores-pill gp2-gene-scores-pill--hits"
+                                    :class="
+                                        pillClass(cell.evidence, cell.scoreRow)
+                                    "
+                                    :style="
+                                        pillStyle(cell.evidence, cell.scoreRow)
+                                    "
+                                    :title="pubmedHitsTitle(cell)"
+                                    @click="onPubmedHitsClick(cell)"
+                                >
+                                    {{
+                                        cellDisplay(
+                                            cell.evidence,
+                                            cell.scoreRow
+                                        )
+                                    }}
+                                </button>
                                 <span
+                                    v-else
                                     class="gp2-gene-scores-pill"
                                     :class="
                                         pillClass(cell.evidence, cell.scoreRow)
@@ -386,7 +407,57 @@ export default {
                     color: "#1f3d2a",
                 };
             }
+            if (cell.kind === "count") {
+                return {
+                    background: "#eef4fb",
+                    color: "#1b365d",
+                };
+            }
             return {};
+        },
+        isPubmedHitsCell(cell) {
+            if (cell?.evidence?.field !== "PubMed_Hits") {
+                return false;
+            }
+            const display = locusSummaryEvidenceCell(
+                cell.scoreRow,
+                cell.evidence
+            );
+            return display.display !== "—" && display.value != null;
+        },
+        pubmedHitsTitle(cell) {
+            const gene = String(
+                cell?.scoreRow?.Gene || cell?.gene?.symbol || ""
+            ).trim();
+            const count = locusSummaryEvidenceCell(
+                cell.scoreRow,
+                cell.evidence
+            ).value;
+            if (!gene) {
+                return "Open PubMed papers";
+            }
+            if (Number.isFinite(Number(count))) {
+                return `Open PubMed papers for ${gene} (${Number(
+                    count
+                ).toLocaleString()} hit${Number(count) === 1 ? "" : "s"})`;
+            }
+            return `Open PubMed papers for ${gene}`;
+        },
+        onPubmedHitsClick(cell) {
+            const gene = String(cell?.scoreRow?.Gene || "").trim();
+            if (!gene) {
+                return;
+            }
+            const hitCount = locusSummaryEvidenceCell(
+                cell.scoreRow,
+                cell.evidence
+            ).value;
+            this.$emit("open-pubmed-hits", {
+                gene,
+                hitCount: Number.isFinite(Number(hitCount))
+                    ? Number(hitCount)
+                    : null,
+            });
         },
     },
 };
@@ -637,6 +708,7 @@ export default {
     min-width: 52px;
     max-width: 100%;
     padding: 4px 8px;
+    border: 0;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 700;
@@ -644,6 +716,17 @@ export default {
     background: #eef2f0;
     color: #1f3d2a;
     text-align: center;
+}
+
+.gp2-gene-scores-pill--hits {
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+.gp2-gene-scores-pill--hits:hover {
+    filter: brightness(0.96);
 }
 
 .gp2-gene-scores-pill.is-empty {

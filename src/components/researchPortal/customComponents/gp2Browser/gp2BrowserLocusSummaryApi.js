@@ -44,13 +44,50 @@ export const GP2_LOCUS_SUMMARY_EVIDENCE_ROWS = [
         label: "Disease association",
         kind: "norm",
     },
+    {
+        field: "PubMed_Hits",
+        label: "PubMed hits",
+        kind: "count",
+    },
 ];
+
+/** Canonical Gene scores field ids (drawer / matrix order). */
+export function gp2GeneScoreFieldIds(
+    columns = GP2_LOCUS_SUMMARY_EVIDENCE_ROWS
+) {
+    return (columns || []).map((column) => column.field);
+}
 
 /** Default Gene scores drawer column visibility (all score fields on). */
 export function gp2DefaultGeneScoreVisibleFields(
     columns = GP2_LOCUS_SUMMARY_EVIDENCE_ROWS
 ) {
-    return (columns || []).map((column) => column.field);
+    return gp2GeneScoreFieldIds(columns);
+}
+
+/**
+ * Keep saved visibility lists valid when new rows (e.g. PubMed hits) are added.
+ * Unknown ids are dropped; newly introduced canonical fields are appended on.
+ */
+export function normalizeGp2GeneScoreVisibleFields(
+    fields,
+    columns = GP2_LOCUS_SUMMARY_EVIDENCE_ROWS
+) {
+    const allowed = gp2GeneScoreFieldIds(columns);
+    const allowedSet = new Set(allowed);
+    const incoming = Array.isArray(fields)
+        ? fields.filter((field) => allowedSet.has(field))
+        : [];
+    if (!incoming.length) {
+        return allowed.slice();
+    }
+    const next = incoming.slice();
+    allowed.forEach((field) => {
+        if (!next.includes(field)) {
+            next.push(field);
+        }
+    });
+    return next;
 }
 
 export function gp2GeneScoresLoadKey(phenotypeName, region) {
@@ -365,6 +402,14 @@ export function locusSummaryEvidenceCell(scoreRow, evidenceRow) {
     const number = Number(raw);
     if (!Number.isFinite(number)) {
         return { display: String(raw), value: null, kind: evidenceRow.kind };
+    }
+    if (evidenceRow.kind === "count") {
+        const count = Math.max(0, Math.round(number));
+        return {
+            display: count.toLocaleString(),
+            value: count,
+            kind: "count",
+        };
     }
     if (evidenceRow.kind === "score") {
         const rounded = Math.round(number * 1000) / 1000;

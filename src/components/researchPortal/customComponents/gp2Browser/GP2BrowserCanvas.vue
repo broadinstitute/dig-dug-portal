@@ -80,6 +80,7 @@
                         @update:qtlDeselectedGenes="$emit('update:qtlDeselectedGenes', $event)"
                         @zoom-to-gene="$emit('zoom-to-gene', $event)"
                         @zoom-out="$emit('zoom-out')"
+                        @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
                     />
                     <VariantSifterTrackStrip
                         v-else

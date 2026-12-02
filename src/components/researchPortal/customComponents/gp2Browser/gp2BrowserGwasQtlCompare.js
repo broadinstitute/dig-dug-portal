@@ -124,11 +124,15 @@ export function buildGwasQtlComparePoints(
             return;
         }
 
-        const variantId =
-            qtlVariantLabel(qtlRow) ||
-            gwasRow["Variant ID"] ||
-            gwasRow.varId ||
-            "";
+        const qtlLabel = qtlVariantLabel(qtlRow);
+        // Prefer the association Variant ID so starring syncs with Associations
+        // tables/plots; fall back to the QTL label (same form when both exist).
+        const variantId = String(
+            gwasRow["Variant ID"] || gwasRow.varId || qtlLabel || ""
+        ).trim();
+        const positionRaw = Number(
+            gwasRow.Position ?? gwasRow.position ?? qtlRow.position
+        );
         const ldScore = resolveRowLdScore(
             {
                 LDS: gwasRow.LDS,
@@ -139,7 +143,9 @@ export function buildGwasQtlComparePoints(
         );
 
         points.push({
-            variantId: String(variantId),
+            variantId,
+            "Variant ID": variantId,
+            Position: Number.isFinite(positionRaw) ? positionRaw : null,
             gwasBeta: gwasBetaValue,
             qtlBeta: qtlBetaValue,
             gwasNegLog10P: gwasNeg,

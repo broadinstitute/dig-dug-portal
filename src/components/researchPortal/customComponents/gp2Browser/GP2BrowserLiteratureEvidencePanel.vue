@@ -40,6 +40,40 @@
         </p>
 
         <template v-if="!aiSupport">
+            <section class="gp2-lit-evidence-pubmed-hits">
+                <h3>PubMed hits</h3>
+                <p class="gp2-lit-evidence-hits-total">
+                    <strong>Total hits:</strong>
+                    <template v-if="pubmedHitTotal != null">
+                        {{ pubmedHitTotal.toLocaleString() }}
+                    </template>
+                    <template v-else>—</template>
+                    <span class="gp2-lit-evidence-hits-showing">
+                        (showing {{ papers.length.toLocaleString() }} in the panel)
+                    </span>
+                </p>
+                <ul
+                    v-if="pubmedHitRows.length"
+                    class="gp2-lit-evidence-hits-list"
+                >
+                    <li
+                        v-for="entry in pubmedHitRows"
+                        :key="`basic-hit-${entry.kind}-${entry.term}`"
+                    >
+                        <strong>{{ entry.term }}</strong>
+                        <span class="gp2-lit-evidence-hits-kind">
+                            ({{ entry.kind === "variant" ? "lead variant" : "gene" }})
+                        </span>
+                        —
+                        <template v-if="entry.count != null">
+                            {{ Number(entry.count).toLocaleString() }} hit{{
+                                Number(entry.count) === 1 ? "" : "s"
+                            }}
+                        </template>
+                        <template v-else>unavailable</template>
+                    </li>
+                </ul>
+            </section>
             <section class="gp2-lit-evidence-papers gp2-lit-evidence-papers-basic">
                 <h3>PubMed papers</h3>
                 <p class="gp2-lit-evidence-findings-note">
@@ -274,6 +308,56 @@
             class="gp2-lit-evidence-digest-tab"
         >
             <section class="gp2-lit-evidence-context">
+                <div class="gp2-lit-evidence-pubmed-hits">
+                    <h3>PubMed hits</h3>
+                    <p class="gp2-lit-evidence-findings-note">
+                        Total matching PubMed records for this search, plus per-gene and
+                        lead-variant counts (phenotype AND that entity in Title/Abstract).
+                        Showing {{ papers.length.toLocaleString() }} paper{{
+                            papers.length === 1 ? "" : "s"
+                        }}
+                        in the panel
+                        <template v-if="pubmedHitTotal != null">
+                            of
+                            {{ pubmedHitTotal.toLocaleString() }} hit{{
+                                pubmedHitTotal === 1 ? "" : "s"
+                            }}
+                        </template>
+                        .
+                    </p>
+                    <p class="gp2-lit-evidence-hits-total">
+                        <strong>Total hits:</strong>
+                        <template v-if="pubmedHitTotal != null">
+                            {{ pubmedHitTotal.toLocaleString() }}
+                        </template>
+                        <template v-else>—</template>
+                    </p>
+                    <ul
+                        v-if="pubmedHitRows.length"
+                        class="gp2-lit-evidence-hits-list"
+                    >
+                        <li
+                            v-for="entry in pubmedHitRows"
+                            :key="`hit-${entry.kind}-${entry.term}`"
+                        >
+                            <strong>{{ entry.term }}</strong>
+                            <span class="gp2-lit-evidence-hits-kind">
+                                ({{ entry.kind === "variant" ? "lead variant" : "gene" }})
+                            </span>
+                            —
+                            <template v-if="entry.count != null">
+                                {{ Number(entry.count).toLocaleString() }} hit{{
+                                    Number(entry.count) === 1 ? "" : "s"
+                                }}
+                            </template>
+                            <template v-else>unavailable</template>
+                        </li>
+                    </ul>
+                    <p v-else class="gp2-lit-evidence-empty">
+                        No per-gene or lead-variant hit counts for this run.
+                    </p>
+                </div>
+
                 <div v-if="aiSummary" class="gp2-lit-evidence-ai-summary">
                     <h3 class="gp2-lit-evidence-heading">
                         AI summary (stage 1)
@@ -348,6 +432,11 @@ export default {
         highlightTerms: {
             type: Array,
             default: () => [],
+        },
+        /** { total, byEntity: [{ term, kind, count }] } from PubMed esearch. */
+        pubmedHits: {
+            type: Object,
+            default: () => ({ total: null, byEntity: [] }),
         },
         /** False = papers-only LE run (no synthesis / KG / digest tabs). */
         aiSupport: {
@@ -451,6 +540,35 @@ export default {
                 parts.push(`lead ${variants.join(", ")}`);
             }
             return parts.join("; ") || "—";
+        },
+        pubmedHitTotal() {
+            const total = Number(this.pubmedHits?.total);
+            return Number.isFinite(total) ? total : null;
+        },
+        pubmedHitRows() {
+            const rows = Array.isArray(this.pubmedHits?.byEntity)
+                ? this.pubmedHits.byEntity
+                : [];
+            return rows
+                .map((entry) => ({
+                    term: String(entry?.term || "").trim(),
+                    kind: entry?.kind === "variant" ? "variant" : "gene",
+                    count: Number.isFinite(Number(entry?.count))
+                        ? Number(entry.count)
+                        : null,
+                }))
+                .filter((entry) => entry.term)
+                .sort((a, b) => {
+                    if (a.kind !== b.kind) {
+                        return a.kind === "variant" ? -1 : 1;
+                    }
+                    const aCount = a.count == null ? -1 : a.count;
+                    const bCount = b.count == null ? -1 : b.count;
+                    if (aCount !== bCount) {
+                        return bCount - aCount;
+                    }
+                    return a.term.localeCompare(b.term);
+                });
         },
         resolvedGeneReasons() {
             if (Array.isArray(this.geneReasons) && this.geneReasons.length) {
@@ -597,6 +715,7 @@ export default {
                 digestFindings: this.digestFindings,
                 aiSummary: this.aiSummary,
                 usedLocusDigest: this.usedLocusDigest,
+                pubmedHits: this.pubmedHits,
                 papers: this.papers,
                 claims: this.claims,
                 excerpts: this.excerpts,
@@ -626,6 +745,7 @@ export default {
 }
 
 .gp2-lit-evidence-heading,
+.gp2-lit-evidence-pubmed-hits h3,
 .gp2-lit-evidence-ai-summary h3,
 .gp2-lit-evidence-findings h3,
 .gp2-lit-evidence-gene-reasons h3,
@@ -638,6 +758,40 @@ export default {
     font-size: 14px;
     font-weight: 700;
     color: var(--cfde-ink, #33363d);
+}
+
+.gp2-lit-evidence-pubmed-hits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gp2-lit-evidence-hits-total {
+    margin: 0;
+    font-size: 13px;
+    color: var(--cfde-ink, #33363d);
+}
+
+.gp2-lit-evidence-hits-showing {
+    margin-left: 6px;
+    color: var(--cfde-muted, #6b6b6b);
+    font-weight: 400;
+}
+
+.gp2-lit-evidence-hits-list {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--cfde-ink, #33363d);
+}
+
+.gp2-lit-evidence-hits-kind {
+    color: var(--cfde-muted, #6b6b6b);
+    font-weight: 400;
 }
 
 .gp2-lit-ai-badge {

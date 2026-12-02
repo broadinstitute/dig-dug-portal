@@ -42,6 +42,7 @@ function slugifyFilenamePart(value) {
  * @param {string[]} input.digestFindings
  * @param {string|null} input.aiSummary
  * @param {boolean} input.usedLocusDigest
+ * @param {{total?:number|null,byEntity?:Array<{term:string,kind:string,count?:number|null}>}|null} input.pubmedHits
  * @param {Array} input.papers
  * @param {Array} input.claims
  * @param {Array} input.excerpts
@@ -58,6 +59,7 @@ export function buildGp2LiteratureEvidenceHtml(input) {
         digestFindings = [],
         aiSummary = "",
         usedLocusDigest = false,
+        pubmedHits = null,
         papers = [],
         claims = [],
         excerpts = [],
@@ -67,6 +69,20 @@ export function buildGp2LiteratureEvidenceHtml(input) {
 
     const generatedAt = new Date().toISOString();
     const geneList = genesSearched.length ? genesSearched.join(", ") : "—";
+    const hitTotal = Number.isFinite(Number(pubmedHits?.total))
+        ? Number(pubmedHits.total)
+        : null;
+    const hitRows = Array.isArray(pubmedHits?.byEntity)
+        ? pubmedHits.byEntity
+              .map((entry) => ({
+                  term: String(entry?.term || "").trim(),
+                  kind: entry?.kind === "variant" ? "variant" : "gene",
+                  count: Number.isFinite(Number(entry?.count))
+                      ? Number(entry.count)
+                      : null,
+              }))
+              .filter((entry) => entry.term)
+        : [];
 
     const claimsHtml = claims.length
         ? `<ol>${claims
@@ -152,6 +168,30 @@ export function buildGp2LiteratureEvidenceHtml(input) {
               .join("")}</ul>`
         : `<p class="empty">Searched genes: ${escapeHtml(geneList)}</p>`;
 
+    const hitsListHtml = hitRows.length
+        ? `<ul>${hitRows
+              .map((entry) => {
+                  const kindLabel =
+                      entry.kind === "variant" ? "lead variant" : "gene";
+                  const countLabel =
+                      entry.count == null
+                          ? "unavailable"
+                          : `${entry.count.toLocaleString()} hit${
+                                entry.count === 1 ? "" : "s"
+                            }`;
+                  return `<li><strong>${escapeHtml(
+                      entry.term
+                  )}</strong> (${escapeHtml(kindLabel)}) — ${escapeHtml(
+                      countLabel
+                  )}</li>`;
+              })
+              .join("")}</ul>`
+        : "<p class=\"empty\">No per-gene or lead-variant hit counts.</p>";
+
+    const hitsHtml = `<p class="meta-line"><strong>Total hits:</strong> ${
+        hitTotal == null ? "—" : escapeHtml(String(hitTotal.toLocaleString()))
+    } (showing ${papers.length.toLocaleString()} in the panel)</p>${hitsListHtml}`;
+
     const networkBlock = networkSvg
         ? `<div class="network">${networkSvg}</div>`
         : "<p class=\"empty\">No knowledge graph was available for this run.</p>";
@@ -207,6 +247,8 @@ export function buildGp2LiteratureEvidenceHtml(input) {
   </p>
 
   <h2>Summary digest</h2>
+  <h3>PubMed hits</h3>
+  ${hitsHtml}
   <h3>AI summary (stage 1) <span class="ai-badge" title="Generated with AI">AI</span></h3>
   ${
       aiSummary
