@@ -71,7 +71,7 @@ new Vue({
                             body: "Connect AI assistant with PanKbase and explore human pancreas donors, biosamples and genomics & genetics datasets, then analyze them right in the same chat",
                             linkLabel: "Learn More",
                             linkUrl: "/mcp-server.html",
-                            bgImage: null,
+                            bgImage: "https://hugeampkpncms.org/sites/default/files/images/pankbase/pkb-landing-mcp-llmgen.png",
                             type: "medium",
                             comingSoon: false
                         }
