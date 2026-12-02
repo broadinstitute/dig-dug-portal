@@ -26,6 +26,7 @@ export const pkbMenu = {
                 { label: "Gene Browser", path: "/gene.html" },
                 { label: "Functional Browser", path: "/functional.html" },
                 { label: "Cell State Browser", path: "/cell-states.html" },
+                { label: "MCP Server", path: "/mcp-server.html" },
                 { label: "PCA Explorer", path: "/pca-explorer.html" },
                 { label: "Analytical Library", path: "/analytical-library.html" },
                 { label: "Data and Metadata Standards", path: "/metadata-data-standards.html" },

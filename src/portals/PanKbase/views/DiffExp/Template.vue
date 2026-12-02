@@ -15,16 +15,15 @@
               <div class="flex-column flex-small-gap">
                     <div id="center-width" class="flex-gap flex-column">
                         <div class="flex-gap flex-column" id="center-content">
-                            <research-single-cell-info v-if="!!$store.state.selectedDataset"
-                                :data="$parent.bulkMetadata"
+                        <research-single-cell-info v-if="!!$store.state.selectedDataset"
+                                :data="$parent.bulkMetadataEntry"
                             />
-
                             <div v-if="$parent.dataReady" id="menu" class="flex-gap">
                                 <!--left tab group-->
                                 <div class="tabs-group">
                                     <div class="tabs-wrapper">
                                         <div class="tab">
-                                            Select a dataset
+                                            Select a cell type
                                         </div>
                                     </div>
                                     <div class="tabs-section-wrapper">
@@ -32,10 +31,9 @@
                                             <div class="flex-gap">
                                                 <div class="top-block">
                                                     <select class="form-control"
-                                                        v-model="$store.state.selectedDataset">
-                                                        <option value="">Select a dataset</option>
-                                                        <option v-for="dataset in $parent.datasets">
-                                                            {{ dataset }}
+                                                        v-model="$parent.selectedCellType">
+                                                        <option v-for="cellType in $parent.cellTypes">
+                                                            {{ cellType}}
                                                         </option>
                                                     </select>
                                                 </div>
@@ -54,11 +52,10 @@
                                             <div  class="flex-gap">
                                                 <div class="top-block">
                                                     <select class="form-control"
-                                                        v-model="$store.state.selectedComparison">
-                                                        <option value="">Select a comparison</option>
-                                                        <option v-for="comp in $parent.comparisons"
-                                                            :value="comp">
-                                                            {{ $store.state.currentComparisons[comp] }}
+                                                        v-model="$store.state.selectedDataset">
+                                                        <option v-for="d in $parent.applicableDatasets"
+                                                            :value="d.dataset">
+                                                            {{ d.comp }}
                                                         </option>
                                                     </select>
                                                 </div>
@@ -145,7 +142,7 @@
                                                             v-if="$parent.dataReady"
                                                             :zNormData="$parent.zNormData"
                                                             :samplesColumns="$parent.samplesColumns"
-                                                            :comparisonId="$parent.selectedComparison"
+                                                            :comparisonId="$store.state.selectedComparison"
                                                             :margin="$parent.margin"
                                                             :sampleColors="$parent.colors"
                                                             :plotHeight="$parent.plotHeight"

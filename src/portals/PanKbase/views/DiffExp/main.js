@@ -53,7 +53,6 @@ new Vue({
             heatmapSampleDataId: "brusman_750",
             heatmapSampleData: [],
             dataReady: false,
-            allMetadata: null,
             bulkMetadata: null,
             plotId: "bulk_heatmap",
             plotHeight: 300,
@@ -120,14 +119,12 @@ new Vue({
             },
             volcanoYCondition: 0.05,
             volcanoXConditionGreater: 1.5,
+            selectedCellType: null
         };
     },
     computed: {
         selectedDataset() {
             return this.$store.state.selectedDataset;
-        },
-        selectedComparison() {
-            return this.$store.state.selectedComparison;
         },
         selectedGene() {
             return this.$store.state.selectedGene;
@@ -215,12 +212,6 @@ new Vue({
             }
             return sampleIds;
         },
-        datasetMetadata() {
-            let metadata = this.allMetadata.find(
-                (x) => x.datasetId === this.selectedDataset
-            );
-            return metadata;
-        },
         diseaseData() {
             let metadataLabels = this.sampleMetadata.metadata_labels;
             let comparison = this.$store.state.selectedComparison;
@@ -239,29 +230,56 @@ new Vue({
                 ];
             return label.split(/[^w]vs/)[0];
         },
+        annotatedDatasets(){
+            let prefix = this.findCommonPrefix(this.datasets);
+            console.log(prefix);
+            let cellTypes = this.datasets.map(d => {
+                let entry = {
+                    dataset: d,
+                    trimmed: d.slice(prefix.length),
+                }
+                return entry;
+            });
+            cellTypes.forEach(c => {
+                let splitPoint = c.trimmed.indexOf("_");
+                let cellType = splitPoint === -1 ? c.trimmed : c.trimmed.slice(splitPoint + 1);
+                c.cellType = cellType;
+                c.comp = splitPoint === -1 ? "T1D vs. control" : c.trimmed.slice(0,splitPoint);
+            })
+            return cellTypes;
+        },
+        cellTypes(){
+            return Array.from(new Set(this.annotatedDatasets.map(c => c.cellType))).sort();
+        },
+        applicableDatasets(){
+            if (this.selectedCellType === null){
+                return [];
+            }
+            return this.annotatedDatasets.filter(d => d.cellType === this.selectedCellType);
+        },
+        bulkMetadataEntry(){
+            return this.bulkMetadata.find(d => d.datasetId === this.$store.state.selectedDataset);
+        }
     },
     async mounted() {
-        console.log("is this thing on?");
-        console.log(BIO_INDEX_HOST);
         this.init();
     },
     created() {},
     methods: {
         async init() {
+            this.bulkMetadata = await this.getBulkMetadata();
+            let datasetSupplied = !!this.$store.state.selectedDataset 
+                && this.$store.state.selectedDataset === keyParams.dataset;
             this.datasets = await this.getParams();
-            if (!keyParams.dataset) {
-                let defaultDataset = this.datasets[0];
-                this.$store.dispatch("selectDataset", defaultDataset);
-                keyParams.set({ dataset: defaultDataset });
+            if (!datasetSupplied){
+                this.selectedCellType = this.cellTypes[0];
+            } else {
+                this.selectedCellType = this.annotatedDatasets.find(
+                    d => d.dataset === this.$store.state.selectedDataset
+                ).cellType;
             }
             if (!keyParams.gene) {
                 keyParams.set({ gene: this.$store.state.selectedGene });
-            }
-            if (!keyParams.comparison) {
-                this.$store.dispatch("resetComparison");
-                keyParams.set({
-                    comparison: this.$store.state.selectedComparison,
-                });
             }
             await this.$store.dispatch("queryBulkFile");
             await this.$store.dispatch("queryBulk");
@@ -327,6 +345,19 @@ new Vue({
                 return [];
             }
         },
+        findCommonPrefix(datasets){
+            let sortedDatasets = datasets.sort((a,b) => a.length - b.length);
+            for (let i = 0; i < sortedDatasets[0].length; i++){
+                let currentPrefix = sortedDatasets[0].slice(0, i);
+                for (let j = 0; j < sortedDatasets.length; j++){
+                    let matchPrefix = sortedDatasets[j].slice(0, i);
+                    if (currentPrefix !== matchPrefix){
+                        return sortedDatasets[0].slice(0, i - 1);
+                    }
+                }
+            }
+            return sortedDatasets[0];
+        }
     },
     watch: {
         async selectedDataset(newData, oldData) {
@@ -337,7 +368,7 @@ new Vue({
                 this.sampleMetadata = await this.getSampleIds(newData);
             }
         },
-        selectedComparison(newData, oldData) {
+        "this.$store.state.selectedComparison"(newData, oldData) {
             if (newData !== oldData) {
                 keyParams.set({ comparison: newData });
                 this.$store.dispatch("queryBulk");
@@ -368,6 +399,13 @@ new Vue({
                 this.$store.state.selectedGene = newData;
             }
         },
+        selectedCellType(newData, oldData){
+            if (newData !== oldData){
+                if (this.applicableDatasets.find(d => d.dataset === this.$store.state.selectedDataset) === undefined){
+                    this.$store.state.selectedDataset = this.applicableDatasets[0].dataset;
+                }
+            }
+        }
     },
 
     render(createElement, context) {

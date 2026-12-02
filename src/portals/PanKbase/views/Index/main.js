@@ -65,6 +65,15 @@ new Vue({
                             bgImage: "https://hugeampkpncms.org/sites/default/files/images/pankbase/pkb-landing-datalibrary.png",
                             type: "medium",
                             comingSoon: false,
+                        },
+                        {
+                            title: "MCP Server",
+                            body: "Connect AI assistant with PanKbase and explore human pancreas donors, biosamples and genomics & genetics datasets, then analyze them right in the same chat",
+                            linkLabel: "Learn More",
+                            linkUrl: "/mcp-server.html",
+                            bgImage: "https://hugeampkpncms.org/sites/default/files/images/pankbase/pkb-landing-mcp-llmgen.png",
+                            type: "medium",
+                            comingSoon: false
                         }
                     ],[
                         /*
