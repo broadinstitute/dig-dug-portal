@@ -218,7 +218,7 @@ new Vue({
         },
         datasetMetadata() {
             let metadata = this.allMetadata.find(
-                (x) => x.datasetId === this.selectedDataset
+                (x) => x.datasetId === this.$store.state.selectedDataset
             );
             return metadata;
         },
@@ -268,28 +268,27 @@ new Vue({
         }
     },
     async mounted() {
-        console.log("is this thing on?");
-        console.log(BIO_INDEX_HOST);
         this.init();
     },
     created() {},
     methods: {
         async init() {
             this.datasets = await this.getParams();
-            if (!keyParams.dataset) {
+            this.selectedCellType = this.cellTypes[0];
+            /* if (!keyParams.dataset) {
                 let defaultDataset = this.datasets[0];
                 this.$store.dispatch("selectDataset", defaultDataset);
                 keyParams.set({ dataset: defaultDataset });
-            }
+            } */
             if (!keyParams.gene) {
                 keyParams.set({ gene: this.$store.state.selectedGene });
             }
-            if (!keyParams.comparison) {
+            /* if (!keyParams.comparison) {
                 this.$store.dispatch("resetComparison");
                 keyParams.set({
                     comparison: this.$store.state.selectedComparison,
                 });
-            }
+            } */
             await this.$store.dispatch("queryBulkFile");
             await this.$store.dispatch("queryBulk");
 
@@ -408,9 +407,9 @@ new Vue({
                 this.$store.state.selectedGene = newData;
             }
         },
-        cellTypes(newData){
-            if (this.selectedCellType === null){
-                this.selectedCellType = newData[0];
+        selectedCellType(newData, oldData){
+            if (newData !== oldData){
+                this.$store.state.selectedDataset = this.applicableDatasets[0].dataset;
             }
         }
     },
