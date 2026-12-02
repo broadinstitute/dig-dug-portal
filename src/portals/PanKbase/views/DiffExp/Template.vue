@@ -45,7 +45,7 @@
                                 <div class="tabs-group">
                                     <div class="tabs-wrapper">
                                         <div class="tab">
-                                            Select a dataset
+                                            Select a comparison
                                         </div>
                                     </div>
                                     <div class="tabs-section-wrapper">
@@ -56,7 +56,7 @@
                                                         v-model="$store.state.selectedDataset">
                                                         <option v-for="d in $parent.applicableDatasets"
                                                             :value="d.dataset">
-                                                            {{ d.trimmed }}
+                                                            {{ d.comp }}
                                                         </option>
                                                     </select>
                                                 </div>

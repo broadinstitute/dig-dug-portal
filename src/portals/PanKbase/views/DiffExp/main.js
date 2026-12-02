@@ -53,7 +53,6 @@ new Vue({
             heatmapSampleDataId: "brusman_750",
             heatmapSampleData: [],
             dataReady: false,
-            allMetadata: null,
             bulkMetadata: null,
             plotId: "bulk_heatmap",
             plotHeight: 300,
@@ -213,12 +212,6 @@ new Vue({
             }
             return sampleIds;
         },
-        datasetMetadata() {
-            let metadata = this.allMetadata.find(
-                (x) => x.datasetId === this.$store.state.selectedDataset
-            );
-            return metadata;
-        },
         diseaseData() {
             let metadataLabels = this.sampleMetadata.metadata_labels;
             let comparison = this.$store.state.selectedComparison;
@@ -251,11 +244,12 @@ new Vue({
                 let splitPoint = c.trimmed.indexOf("_");
                 let cellType = splitPoint === -1 ? c.trimmed : c.trimmed.slice(splitPoint + 1);
                 c.cellType = cellType;
+                c.comp = splitPoint === -1 ? "Disease vs. control" : c.trimmed.slice(0,splitPoint);
             })
-            return cellTypes.sort();
+            return cellTypes;
         },
         cellTypes(){
-            return Array.from(new Set(this.annotatedDatasets.map(c => c.cellType)));
+            return Array.from(new Set(this.annotatedDatasets.map(c => c.cellType))).sort();
         },
         applicableDatasets(){
             if (this.selectedCellType === null){
