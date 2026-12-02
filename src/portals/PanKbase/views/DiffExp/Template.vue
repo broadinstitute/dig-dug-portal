@@ -56,7 +56,7 @@
                                                         v-model="$store.state.selectedDataset">
                                                         <option v-for="d in $parent.applicableDatasets"
                                                             :value="d.dataset">
-                                                            {{ d.dataset }}
+                                                            {{ d.trimmed }}
                                                         </option>
                                                     </select>
                                                 </div>

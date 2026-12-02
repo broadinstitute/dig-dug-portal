@@ -127,9 +127,6 @@ new Vue({
         selectedDataset() {
             return this.$store.state.selectedDataset;
         },
-        selectedComparison() {
-            return this.$store.state.selectedComparison;
-        },
         selectedGene() {
             return this.$store.state.selectedGene;
         },
@@ -275,20 +272,9 @@ new Vue({
         async init() {
             this.datasets = await this.getParams();
             this.selectedCellType = this.cellTypes[0];
-            /* if (!keyParams.dataset) {
-                let defaultDataset = this.datasets[0];
-                this.$store.dispatch("selectDataset", defaultDataset);
-                keyParams.set({ dataset: defaultDataset });
-            } */
             if (!keyParams.gene) {
                 keyParams.set({ gene: this.$store.state.selectedGene });
             }
-            /* if (!keyParams.comparison) {
-                this.$store.dispatch("resetComparison");
-                keyParams.set({
-                    comparison: this.$store.state.selectedComparison,
-                });
-            } */
             await this.$store.dispatch("queryBulkFile");
             await this.$store.dispatch("queryBulk");
 
@@ -376,7 +362,7 @@ new Vue({
                 this.sampleMetadata = await this.getSampleIds(newData);
             }
         },
-        selectedComparison(newData, oldData) {
+        "this.$store.state.selectedComparison"(newData, oldData) {
             if (newData !== oldData) {
                 keyParams.set({ comparison: newData });
                 this.$store.dispatch("queryBulk");
