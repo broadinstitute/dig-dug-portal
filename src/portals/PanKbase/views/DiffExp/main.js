@@ -244,7 +244,7 @@ new Vue({
                 let splitPoint = c.trimmed.indexOf("_");
                 let cellType = splitPoint === -1 ? c.trimmed : c.trimmed.slice(splitPoint + 1);
                 c.cellType = cellType;
-                c.comp = splitPoint === -1 ? "Disease vs. control" : c.trimmed.slice(0,splitPoint);
+                c.comp = splitPoint === -1 ? "T1D vs. control" : c.trimmed.slice(0,splitPoint);
             })
             return cellTypes;
         },
@@ -256,6 +256,9 @@ new Vue({
                 return [];
             }
             return this.annotatedDatasets.filter(d => d.cellType === this.selectedCellType);
+        },
+        bulkMetadataEntry(){
+            return this.bulkMetadata.find(d => d.datasetId === this.$store.state.selectedDataset);
         }
     },
     async mounted() {
@@ -264,10 +267,16 @@ new Vue({
     created() {},
     methods: {
         async init() {
-            let datasetSupplied = !!this.$store.state.selectedDataset;
+            this.bulkMetadata = await this.getBulkMetadata();
+            let datasetSupplied = !!this.$store.state.selectedDataset 
+                && this.$store.state.selectedDataset === keyParams.dataset;
             this.datasets = await this.getParams();
             if (!datasetSupplied){
                 this.selectedCellType = this.cellTypes[0];
+            } else {
+                this.selectedCellType = this.annotatedDatasets.find(
+                    d => d.dataset === this.$store.state.selectedDataset
+                ).cellType;
             }
             if (!keyParams.gene) {
                 keyParams.set({ gene: this.$store.state.selectedGene });
@@ -392,7 +401,9 @@ new Vue({
         },
         selectedCellType(newData, oldData){
             if (newData !== oldData){
-                this.$store.state.selectedDataset = this.applicableDatasets[0].dataset;
+                if (this.applicableDatasets.find(d => d.dataset === this.$store.state.selectedDataset) === undefined){
+                    this.$store.state.selectedDataset = this.applicableDatasets[0].dataset;
+                }
             }
         }
     },

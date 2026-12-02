@@ -15,10 +15,9 @@
               <div class="flex-column flex-small-gap">
                     <div id="center-width" class="flex-gap flex-column">
                         <div class="flex-gap flex-column" id="center-content">
-                            <research-single-cell-info v-if="!!$store.state.selectedDataset"
-                                :data="$parent.bulkMetadata"
+                        <research-single-cell-info v-if="!!$store.state.selectedDataset"
+                                :data="$parent.bulkMetadataEntry"
                             />
-
                             <div v-if="$parent.dataReady" id="menu" class="flex-gap">
                                 <!--left tab group-->
                                 <div class="tabs-group">
