@@ -1,6 +1,14 @@
 <template>
     <div class="vks-session-params" ref="root">
         <div class="vks-session-params-bubbles" role="group" aria-label="Search parameters">
+            <span
+                v-if="sessionFileBubble"
+                class="vks-session-param-bubble vks-session-param-bubble--session-file"
+                :title="sessionFileBubble.title"
+                :aria-label="sessionFileBubble.title"
+            >
+                <span class="vks-session-param-bubble-value">{{ sessionFileBubble.value }}</span>
+            </span>
             <button
                 v-for="bubble in bubbles"
                 :key="bubble.id"
@@ -269,6 +277,11 @@ export default {
             type: String,
             default: "",
         },
+        /** Display-only imported/saved session filename (green bubble). */
+        sessionFileName: {
+            type: String,
+            default: "",
+        },
     },
     data() {
         paramFieldCounter += 1;
@@ -352,6 +365,17 @@ export default {
         },
         canRemovePanelPhenotype() {
             return this.panelPhenotypeBubbles.length > 1;
+        },
+        sessionFileBubble() {
+            const name = String(this.sessionFileName || "").trim();
+            if (!name) {
+                return null;
+            }
+            return {
+                id: "session-file",
+                title: `Session file: ${name}`,
+                value: name,
+            };
         },
         bubbles() {
             const session = this.searchSession || {};
@@ -763,11 +787,20 @@ export default {
     text-align: left;
 }
 
+.vks-session-param-bubble--session-file {
+    background: #2f7d4a;
+    cursor: default;
+}
+
 .vks-session-param-bubble:hover,
 .vks-session-param-bubble.is-open {
     border: none;
     background: #234a7a;
     box-shadow: none;
+}
+
+.vks-session-param-bubble--session-file:hover {
+    background: #2f7d4a;
 }
 
 .vks-session-param-bubble-value {

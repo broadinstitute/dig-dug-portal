@@ -52,6 +52,11 @@ export default {
             type: Boolean,
             default: true,
         },
+        /** True when a linked session file can receive Save updates. */
+        canSaveSessionUpdates: {
+            type: Boolean,
+            default: false,
+        },
     },
     computed: {
         menus() {
@@ -97,6 +102,14 @@ export default {
                     items: [
                         { id: "newSession", label: "New session" },
                         { id: "importSession", label: "Import session" },
+                        {
+                            id: "saveSessionUpdates",
+                            label: "Save updates",
+                            disabled: !this.canSaveSessionUpdates,
+                            title: this.canSaveSessionUpdates
+                                ? "Save updates to the linked session file"
+                                : "Import or export a session file first",
+                        },
                         { id: "exportSession", label: "Export session" },
                         { id: "exportHtmlReport", label: "Export HTML report" },
                         { id: "sessionDivider", type: "divider" },

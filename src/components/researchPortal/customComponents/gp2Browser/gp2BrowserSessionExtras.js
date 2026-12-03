@@ -26,6 +26,10 @@ import {
     geneSearchPlanFromAiSummaryDigest,
 } from "./gp2BrowserLiteratureEvidence.js";
 import { normalizeGp2GeneScoreVisibleFields } from "./gp2BrowserLocusSummaryApi.js";
+import {
+    normalizeGp2ActionResults,
+    rebuildGp2ActionResultsFromArtifacts,
+} from "./gp2BrowserActionResults.js";
 
 export function buildGp2SessionExtras({
     qtlState,
@@ -33,6 +37,7 @@ export function buildGp2SessionExtras({
     assistantState,
     literatureEvidenceState,
     aiSummaryMessage = null,
+    actionResults = [],
     visibleSectionIds,
     viewingCenterBp,
     viewingRegionWidthBp,
@@ -64,6 +69,8 @@ export function buildGp2SessionExtras({
         assistant: {
             threadEntries: assistantState?.threadEntries || [],
         },
+        /** Successful reopenable Action Results (AI summary / Literature evidence). */
+        actionResults: normalizeGp2ActionResults(actionResults),
         /** Stage-1 AI summary prose (also nested under literatureEvidence when LE loaded). */
         aiSummaryMessage: aiSummaryMessage ? String(aiSummaryMessage) : null,
         literatureEvidence: literatureEvidenceState?.loaded
@@ -143,6 +150,23 @@ export function restoreGp2SessionExtras(payload) {
             (typeof literatureEvidence?.aiSummary === "string" &&
                 literatureEvidence.aiSummary.trim()) ||
             null,
+        actionResults: (() => {
+            const normalized = normalizeGp2ActionResults(gp2.actionResults);
+            if (normalized.length) {
+                return normalized;
+            }
+            const aiSummaryMessage =
+                (typeof gp2.aiSummaryMessage === "string" && gp2.aiSummaryMessage.trim()) ||
+                (typeof literatureEvidence?.aiSummary === "string" &&
+                    literatureEvidence.aiSummary.trim()) ||
+                null;
+            return rebuildGp2ActionResultsFromArtifacts({
+                aiSummaryMessage,
+                literatureEvidenceState: literatureEvidence
+                    ? { loaded: true, papers: literatureEvidence.papers, pubmedHits: literatureEvidence.pubmedHits }
+                    : null,
+            });
+        })(),
         literatureEvidenceState: literatureEvidence
             ? (() => {
                   const locusDigest = literatureEvidence.locusDigest || null;

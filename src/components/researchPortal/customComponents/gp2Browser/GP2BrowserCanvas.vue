@@ -118,7 +118,7 @@ import VariantSifterTrackStrip from "../kpVariantSifter/VariantSifterTrackStrip.
 import GP2BrowserAssociationsPlot from "./GP2BrowserAssociationsPlot.vue";
 import VariantSifterDataTableModal from "../kpVariantSifter/VariantSifterDataTableModal.vue";
 import GP2BrowserWelcomePanel from "./GP2BrowserWelcomePanel.vue";
-import { drawerRailMinHeight, sectionHasCanvasTrack } from "./gp2BrowserSections.js";
+import { sectionHasCanvasTrack } from "./gp2BrowserSections.js";
 import { applyAssociationsFilters } from "../kpVariantSifter/variantSifterAssociationsFilters.js";
 import { applyWorkspaceMappingToAssociationRows } from "../kpVariantSifter/variantSifterMappingData.js";
 import {
@@ -384,7 +384,8 @@ export default {
         },
         viewportStyle() {
             return {
-                minHeight: `${drawerRailMinHeight(this.sections)}px`,
+                // Keep enough room for the welcome search card without clipping.
+                minHeight: "800px",
                 height: "auto",
                 maxHeight: "none",
             };
