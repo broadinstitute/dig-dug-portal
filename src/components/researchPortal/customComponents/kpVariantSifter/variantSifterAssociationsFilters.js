@@ -1,3 +1,8 @@
+import {
+    ASSOCIATIONS_IMPACT_RANK,
+    normalizeAssociationsImpact,
+} from "./variantSifterAssociationsTableFormat.js";
+
 /** Filter definitions for Variant Sifter associations (GEM package). */
 export const ASSOCIATIONS_FILTERS = [
     {
@@ -49,6 +54,12 @@ export const ASSOCIATIONS_FILTERS = [
         "label in bubble": "true",
     },
     {
+        field: "Impact",
+        label: "Impact",
+        type: "checkbox",
+        "label in bubble": "true",
+    },
+    {
         field: "Phenotype",
         label: "Phenotype",
         type: "checkbox",
@@ -79,7 +90,7 @@ export const ASSOCIATIONS_FILTER_GROUPS = [
     {
         id: "variants",
         label: "Variants",
-        fields: ["Variant ID", "rsID", "Consequence"],
+        fields: ["Variant ID", "rsID", "Consequence", "Impact"],
     },
     {
         id: "scores",
@@ -333,11 +344,24 @@ export function buildFilterOptions(rows, field) {
     rows.forEach((row) => {
         const value = row[field];
         if (hasFieldValue(value)) {
-            options.add(value);
+            options.add(field === "Impact" ? normalizeAssociationsImpact(value) || value : value);
         }
     });
 
-    return Array.from(options).sort((a, b) => String(a).localeCompare(String(b)));
+    const list = Array.from(options).filter((value) => value != null && value !== "");
+    if (field === "Impact") {
+        return list.sort((a, b) => {
+            const aRank = ASSOCIATIONS_IMPACT_RANK[normalizeAssociationsImpact(a)] || 0;
+            const bRank = ASSOCIATIONS_IMPACT_RANK[normalizeAssociationsImpact(b)] || 0;
+            if (aRank === bRank) {
+                return String(a).localeCompare(String(b));
+            }
+            // HIGH first in the filter list.
+            return bRank - aRank;
+        });
+    }
+
+    return list.sort((a, b) => String(a).localeCompare(String(b)));
 }
 
 export function createFiltersIndex(filters = ASSOCIATIONS_FILTERS) {

@@ -1,3 +1,53 @@
+/** VEP consequenceImpact severity order (HIGH most severe). */
+export const ASSOCIATIONS_IMPACT_RANK = {
+    HIGH: 4,
+    MODERATE: 3,
+    LOW: 2,
+    MODIFIER: 1,
+};
+
+/** Badge colors for VEP Impact cells (bg + text). */
+export const ASSOCIATIONS_IMPACT_COLORS = {
+    HIGH: { background: "#c62828", color: "#ffffff" },
+    MODERATE: { background: "#ef6c00", color: "#ffffff" },
+    LOW: { background: "#f9a825", color: "#1b2430" },
+    MODIFIER: { background: "#78909c", color: "#ffffff" },
+};
+
+export function normalizeAssociationsImpact(value) {
+    const raw = String(value || "")
+        .trim()
+        .toUpperCase();
+    if (!raw || !Object.prototype.hasOwnProperty.call(ASSOCIATIONS_IMPACT_RANK, raw)) {
+        return null;
+    }
+    return raw;
+}
+
+/** Numeric rank for sorting Impact (null/unknown → 0). */
+export function associationsImpactSortValue(value) {
+    const impact = normalizeAssociationsImpact(value);
+    return impact ? ASSOCIATIONS_IMPACT_RANK[impact] : 0;
+}
+
+export function associationsImpactColor(value) {
+    const impact = normalizeAssociationsImpact(value);
+    return impact ? ASSOCIATIONS_IMPACT_COLORS[impact] : null;
+}
+
+/**
+ * Colored Impact badge HTML for association tables.
+ * Null / unknown values render as an empty string (no value).
+ */
+export function formatAssociationsImpactCell(value) {
+    const impact = normalizeAssociationsImpact(value);
+    if (!impact) {
+        return "";
+    }
+    const colors = ASSOCIATIONS_IMPACT_COLORS[impact];
+    return `<span class="vks-assoc-impact-pill" style="background:${colors.background};color:${colors.color}">${impact}</span>`;
+}
+
 /** GEM package table format for Variant Sifter associations. */
 export const ASSOCIATIONS_TABLE_FORMAT = {
     "custom table": {
@@ -16,6 +66,11 @@ export const ASSOCIATIONS_TABLE_FORMAT = {
         { type: "raw", "field name": "MAF", "raw field": "maf" },
         { type: "raw", "field name": "Standard Error", "raw field": "stdErr" },
         { type: "raw", "field name": "Consequence", "raw field": "consequence" },
+        {
+            type: "raw",
+            "field name": "Impact",
+            "raw field": "consequenceImpact",
+        },
         { type: "raw", "field name": "Z Score", "raw field": "zScore" },
         { type: "raw", "field name": "P-Value", "raw field": "pValue" },
         { type: "raw", "field name": "rsID", "raw field": "dbSNP" },
@@ -57,6 +112,7 @@ export const ASSOCIATIONS_TABLE_FORMAT = {
         "Standard Error",
         "Z Score",
         "Consequence",
+        "Impact",
         "Ancestry",
         "Project",
     ],
@@ -69,7 +125,9 @@ export const ASSOCIATIONS_TABLE_FORMAT = {
         MAF: "Minor allele frequency",
         "Z Score": "Beta / Standard error",
         Consequence:
-            "Impact of the variant for overlapping genes or transcripts, as predicted by the Ensembl Variant Effect Predictor (VEP)",
+            "Molecular consequence for overlapping genes or transcripts, as predicted by the Ensembl Variant Effect Predictor (VEP)",
+        Impact:
+            "VEP predicted severity of the consequence (HIGH > MODERATE > LOW > MODIFIER). Blank when not available.",
         Phenotype: "Phenotype series for the association row",
         Ancestry: "Ancestry series for the association row",
         Project: "Data source project (KP portal associations or GWAS-CE overlay)",

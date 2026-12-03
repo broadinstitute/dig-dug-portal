@@ -14,6 +14,7 @@ import {
     resolveGwasCeAssociationsRequest,
 } from "../kpVariantSifter/variantSifterAssociationsApi.js";
 import { formatAssociationRows } from "../kpVariantSifter/variantSifterAssociationsTable.js";
+import { normalizeAssociationsImpact } from "../kpVariantSifter/variantSifterAssociationsTableFormat.js";
 import { downsampleAssociationRowsOnLoad } from "./gp2BrowserAssociationsDownsample.js";
 
 /**
@@ -40,6 +41,15 @@ export function formatGp2AssociationRows(rawRows, searchSession = null, options 
             position: raw.position ?? row.position ?? row.Position,
             pValue: raw.pValue ?? row.pValue ?? row["P-Value"],
             consequence: raw.consequence ?? row.consequence ?? row.Consequence,
+            consequenceImpact:
+                raw.consequenceImpact ??
+                row.consequenceImpact ??
+                row.Impact ??
+                null,
+            Impact:
+                normalizeAssociationsImpact(
+                    row.Impact ?? raw.consequenceImpact ?? row.consequenceImpact
+                ),
             beta: raw.beta ?? row.beta ?? row.Beta,
             stdErr: raw.stdErr ?? row.stdErr ?? row["Standard Error"],
             maf: raw.maf ?? row.maf ?? row.MAF,

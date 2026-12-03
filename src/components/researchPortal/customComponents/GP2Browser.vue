@@ -14,6 +14,7 @@
                 <GP2BrowserMenuBar
                     :recent-searches="recentSearches"
                     :enable-ai-support="enableAiSupport"
+                    :can-save-session-updates="canSaveSessionUpdates"
                     @action="onMenuAction"
                 />
             </div>
@@ -25,6 +26,7 @@
                 :selected-phenotypes="associationsState.selectedPhenotypes || []"
                 :utils="utilsBox"
                 :bio-index-host="bioIndexHostFor('gene')"
+                :session-file-name="sessionFileName"
                 @apply-search="onSessionParamApply"
                 @remove-phenotype="onRemoveAssociationPhenotype"
             />
@@ -37,12 +39,16 @@
                 :selected-gene-symbol="zoomSelectedGeneSymbol"
                 :data-table-open="dataTableOpen"
                 :ai-assistant-open="aiAssistantOpen"
+                :action-results-count="actionResults.length"
+                :sections="visibleSections"
+                :open-drawer-id="openDrawerId"
                 :settings-open="settingsOpen"
                 @update:viewingRegionWidthBp="onViewingRegionWidthUpdate"
                 @update:selectedGeneSymbol="zoomSelectedGeneSymbol = $event || ''"
                 @zoom-to-gene="onZoomToGene"
                 @update:dataTableOpen="dataTableOpen = $event"
                 @toggle-assistant="aiAssistantOpen = !aiAssistantOpen"
+                @open-section="onOpenSectionDrawer"
                 @toggle-settings="settingsOpen = !settingsOpen"
             />
         </header>
@@ -154,6 +160,7 @@
                     :cs2ct-star-prompt="assistantState.cs2ctStarPrompt"
                     :understudied-star-prompt="assistantState.understudiedStarPrompt"
                     :action-catalog-sections="assistantActionCatalogSections"
+                    :action-results="actionResults"
                     :panel-style="assistantPanelStyle"
                     @close="aiAssistantOpen = false"
                     @update:activeTab="onAssistantActiveTabUpdate"
@@ -166,81 +173,90 @@
                     @confirm-understudied-star="onConfirmUnderstudiedStar"
                     @dismiss-understudied-star="onDismissUnderstudiedStar"
                     @open-correlated-phenotype="onOpenCorrelatedPhenotype"
-                />
-            </div>
-            <div v-if="canvasActive" class="vks-drawer-rail-slot">
-                <GP2BrowserSectionDrawers
-                    :sections="visibleSections"
-                    :open-drawer-id="openDrawerId"
-                    :search-session="searchSession"
-                    :project-id="projectId"
-                    :associations-state="associationsState"
-                    :plot-overlays-state="plotOverlaysState"
-                    :plot-markers="plotMarkersState"
-                    :credible-sets-state="credibleSetsState"
-                    :credible-set-pill-colors="credibleSetPillColors"
-                    :genes-state="genesState"
-                    :qtl-state="qtlState"
-                    :gene-scores-state="geneScoresState"
-                    :global-enrichment-state="globalEnrichmentState"
-                    :v2g-state="v2gState"
-                    :s2g-state="s2gState"
-                    :mapping-state="mappingState"
-                    :workspace-mapping-filter="workspaceMappingFilter"
-                    :view-region="viewRegion"
-                    :utils="utilsBox"
-                    :region-load-progress-active="regionLoadProgress.active"
-                    :rail-pinned="chromePinned"
-                    :rail-pin-style="pinnedChromeStyle.drawer"
-                    @toggle-drawer="onToggleDrawer"
-                    @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
-                    @toggle-star-variant="onToggleStarVariant"
-                    @set-reference-variant="onSetReferenceVariant"
-                    @toggle-association-ancestry="onToggleAssociationAncestry"
-                    @add-credible-set="onAddCredibleSet"
-                    @remove-credible-set="onRemoveCredibleSet"
-                    @update:credibleSetsPanelFilters="onCredibleSetsPanelFiltersUpdate"
-                    @update:genesSelectedTypes="onGenesSelectedTypesUpdate"
-                    @update:qtlSelectedTypes="onQtlSelectedTypesUpdate"
-                    @update:qtlSelectedTissues="onQtlSelectedTissuesUpdate"
-                    @update:qtlSelectedGenes="onQtlSelectedGenesUpdate"
-                    @update:qtlPValueMax="onQtlPValueMaxUpdate"
-                    @toggle-qtl-star-variant="onToggleQtlStarVariant"
-                    @update:geneScoresVisibleFields="onGeneScoresVisibleFieldsUpdate"
-                    @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
-                    @update:geEnabledMutedAnnotationTissues="
-                        onGeEnabledMutedAnnotationTissuesUpdate
-                    "
-                    @update:geDisabledAnnotationTissues="
-                        onGeDisabledAnnotationTissuesUpdate
-                    "
-                    @update:geSelectedAnnotations="onGeSelectedAnnotationsUpdate"
-                    @update:geTissueTrackSort="onGeTissueTrackSortUpdate"
-                    @update:geTrackPValueMax="onGeTrackPValueMaxUpdate"
-                    @update:geSelectedMethods="onGeSelectedMethodsUpdate"
-                    @update:geSelectedSources="onGeSelectedSourcesUpdate"
-                    @update:mappingState="onMappingStateUpdate"
-                    @update:workspaceFilterActive="onWorkspaceFilterActiveUpdate"
-                    @remove-mapping-category="onRemoveMappingCategory"
-                    @update:v2gSelectedTissues="onV2gSelectedTissuesUpdate"
-                    @update:v2gDeselectedMethods="onV2gDeselectedMethodsUpdate"
-                    @update:v2gDeselectedGenes="onV2gDeselectedGenesUpdate"
-                    @update:v2gDeselectedTissues="onV2gDeselectedTissuesUpdate"
-                    @update:v2gDeselectedBiosamples="onV2gDeselectedBiosamplesUpdate"
-                    @update:v2gSelectedLinks="onV2gSelectedLinksUpdate"
-                    @update:v2gViewMode="onV2gViewModeUpdate"
-                    @load-s2g="onS2gLoad"
-                    @clear-s2g="onS2gClear"
-                    @update:s2gDeselectedMethods="onS2gDeselectedMethodsUpdate"
-                    @update:s2gDeselectedGenes="onS2gDeselectedGenesUpdate"
-                    @update:s2gSelectedLinks="onS2gSelectedLinksUpdate"
+                    @open-action-result="onOpenActionResult"
                 />
             </div>
         </div>
 
+        <GP2BrowserSectionDrawers
+            :sections="visibleSections"
+            :open-drawer-id="openDrawerId"
+            :search-session="searchSession"
+            :project-id="projectId"
+            :associations-state="associationsState"
+            :plot-overlays-state="plotOverlaysState"
+            :plot-markers="plotMarkersState"
+            :credible-sets-state="credibleSetsState"
+            :credible-set-pill-colors="credibleSetPillColors"
+            :genes-state="genesState"
+            :qtl-state="qtlState"
+            :gene-scores-state="geneScoresState"
+            :global-enrichment-state="globalEnrichmentState"
+            :v2g-state="v2gState"
+            :s2g-state="s2gState"
+            :mapping-state="mappingState"
+            :workspace-mapping-filter="workspaceMappingFilter"
+            :view-region="viewRegion"
+            :utils="utilsBox"
+            :region-load-progress-active="regionLoadProgress.active"
+            @close="onCloseSectionPanel"
+            @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
+            @toggle-star-variant="onToggleStarVariant"
+            @set-reference-variant="onSetReferenceVariant"
+            @toggle-association-ancestry="onToggleAssociationAncestry"
+            @add-credible-set="onAddCredibleSet"
+            @remove-credible-set="onRemoveCredibleSet"
+            @update:credibleSetsPanelFilters="onCredibleSetsPanelFiltersUpdate"
+            @update:genesSelectedTypes="onGenesSelectedTypesUpdate"
+            @update:qtlSelectedTypes="onQtlSelectedTypesUpdate"
+            @update:qtlSelectedTissues="onQtlSelectedTissuesUpdate"
+            @update:qtlSelectedGenes="onQtlSelectedGenesUpdate"
+            @update:qtlPValueMax="onQtlPValueMaxUpdate"
+            @toggle-qtl-star-variant="onToggleQtlStarVariant"
+            @update:geneScoresVisibleFields="onGeneScoresVisibleFieldsUpdate"
+            @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
+            @update:geEnabledMutedAnnotationTissues="
+                onGeEnabledMutedAnnotationTissuesUpdate
+            "
+            @update:geDisabledAnnotationTissues="
+                onGeDisabledAnnotationTissuesUpdate
+            "
+            @update:geSelectedAnnotations="onGeSelectedAnnotationsUpdate"
+            @update:geTissueTrackSort="onGeTissueTrackSortUpdate"
+            @update:geTrackPValueMax="onGeTrackPValueMaxUpdate"
+            @update:geSelectedMethods="onGeSelectedMethodsUpdate"
+            @update:geSelectedSources="onGeSelectedSourcesUpdate"
+            @update:mappingState="onMappingStateUpdate"
+            @update:workspaceFilterActive="onWorkspaceFilterActiveUpdate"
+            @remove-mapping-category="onRemoveMappingCategory"
+            @update:v2gSelectedTissues="onV2gSelectedTissuesUpdate"
+            @update:v2gDeselectedMethods="onV2gDeselectedMethodsUpdate"
+            @update:v2gDeselectedGenes="onV2gDeselectedGenesUpdate"
+            @update:v2gDeselectedTissues="onV2gDeselectedTissuesUpdate"
+            @update:v2gDeselectedBiosamples="onV2gDeselectedBiosamplesUpdate"
+            @update:v2gSelectedLinks="onV2gSelectedLinksUpdate"
+            @update:v2gViewMode="onV2gViewModeUpdate"
+            @load-s2g="onS2gLoad"
+            @clear-s2g="onS2gClear"
+            @update:s2gDeselectedMethods="onS2gDeselectedMethodsUpdate"
+            @update:s2gDeselectedGenes="onS2gDeselectedGenesUpdate"
+            @update:s2gSelectedLinks="onS2gSelectedLinksUpdate"
+        />
+
         <VariantSifterRegionLoadBubble
             :progress="regionLoadProgress"
             @dismiss="dismissRegionLoadProgress"
+        />
+
+        <GP2BrowserSessionSavePrompt
+            :open="showSessionSavePrompt"
+            :kind="sessionDirtyKind"
+            :file-name="sessionFileName"
+            :top-px="assistantPanelTopPx"
+            :busy="sessionSaveBusy || exportSessionBusy"
+            @save-updates="onSaveSessionUpdates"
+            @export-session="onSessionSavePromptExport"
+            @dismiss="dismissSessionSavePrompt"
         />
 
         <VariantSifterExportSessionModal
@@ -550,6 +566,17 @@ import {
     restoreGp2SessionExtras,
 } from "./gp2Browser/gp2BrowserSessionExtras.js";
 import {
+    basenameSessionFileName,
+    openGp2SessionFileViaPicker,
+    saveGp2SessionUpdates,
+} from "./gp2Browser/gp2BrowserSessionFile.js";
+import GP2BrowserSessionSavePrompt from "./gp2Browser/GP2BrowserSessionSavePrompt.vue";
+import {
+    GP2_ACTION_RESULT_KIND_LITERATURE_EVIDENCE,
+    createGp2AiSummaryActionResult,
+    createGp2LiteratureEvidenceActionResult,
+} from "./gp2Browser/gp2BrowserActionResults.js";
+import {
     GP2_LITERATURE_INITIAL_LIMIT,
     GP2_LITERATURE_RESULT_LIMIT,
     attachGp2GeneScorePubmedHits,
@@ -818,6 +845,7 @@ export default Vue.component("gp2-browser", {
         GP2BrowserAiAssistantPanel,
         GP2BrowserSettingsPanel,
         GP2BrowserSessionParamBubbles,
+        GP2BrowserSessionSavePrompt,
         VariantSifterWorkspaceGuide,
         VariantSifterExportSessionModal,
         VariantSifterRegionLoadBubble,
@@ -827,6 +855,15 @@ export default Vue.component("gp2-browser", {
             sections: GP2_BROWSER_SECTIONS,
             visibleSectionIds: gp2DefaultVisibleSectionIds(),
             settingsOpen: false,
+            /** Linked session file basename (imported or last export/save). */
+            sessionFileName: "",
+            /** FSA file handle for silent Save updates when available. */
+            sessionFileHandle: null,
+            sessionDirty: false,
+            /** `unsaved` | `minor` | `search` */
+            sessionDirtyKind: "unsaved",
+            sessionSavePromptDismissed: false,
+            sessionSaveBusy: false,
             genePubmedHitsOpen: false,
             genePubmedHitsGene: "",
             genePubmedHitsCount: null,
@@ -912,12 +949,16 @@ export default Vue.component("gp2-browser", {
             literatureEvidenceActionToken: 0,
             /** Last successful AI-summary prose for this search (shown in LE Summary digest). */
             lastAiSummaryMessage: null,
+            /**
+             * Successful reopenable Action Results for this search
+             * (AI summary / Literature evidence only).
+             */
+            actionResults: [],
             chromePinned: false,
             headerHeightPx: 53,
             assistantPanelTopPx: 53,
             pinnedChromeStyle: {
                 header: {},
-                drawer: {},
             },
         };
     },
@@ -983,6 +1024,27 @@ export default Vue.component("gp2-browser", {
             return buildSessionExportFilename(this.searchSession, {
                 projectId: this.projectId,
             });
+        },
+        hasLinkedSessionFile() {
+            return Boolean(
+                this.sessionFileHandle || String(this.sessionFileName || "").trim()
+            );
+        },
+        canSaveSessionUpdates() {
+            return (
+                this.hasLinkedSessionFile &&
+                this.sessionDirty &&
+                Boolean(this.searchSession) &&
+                this.canvasActive
+            );
+        },
+        showSessionSavePrompt() {
+            return (
+                this.sessionDirty &&
+                !this.sessionSavePromptDismissed &&
+                Boolean(this.searchSession) &&
+                this.canvasActive
+            );
         },
         literatureEvidenceRegionLabel() {
             if (!this.searchSession) {
@@ -1407,8 +1469,7 @@ export default Vue.component("gp2-browser", {
                 this.chromePinObserver = null;
             }
         },
-        buildPinnedChromeStyle(workspaceRect, headerHeight) {
-            const tabWidth = 30;
+        buildPinnedChromeStyle(workspaceRect) {
             return {
                 header: {
                     position: "fixed",
@@ -1416,14 +1477,6 @@ export default Vue.component("gp2-browser", {
                     left: `${workspaceRect.left}px`,
                     width: `${workspaceRect.width}px`,
                     zIndex: 1000,
-                },
-                drawer: {
-                    position: "fixed",
-                    top: `${headerHeight}px`,
-                    left: `${workspaceRect.right - tabWidth}px`,
-                    width: `${tabWidth}px`,
-                    height: `calc(100vh - ${headerHeight}px)`,
-                    zIndex: 999,
                 },
             };
         },
@@ -1455,21 +1508,48 @@ export default Vue.component("gp2-browser", {
 
             if (shouldPin) {
                 this.chromePinned = true;
-                this.pinnedChromeStyle = this.buildPinnedChromeStyle(
-                    workspaceRect,
-                    headerHeight
-                );
+                this.pinnedChromeStyle = this.buildPinnedChromeStyle(workspaceRect);
                 return;
             }
 
             this.chromePinned = false;
             this.pinnedChromeStyle = {
                 header: {},
-                drawer: {},
             };
         },
-        onToggleDrawer(sectionId) {
-            this.openDrawerId = this.openDrawerId === sectionId ? null : sectionId;
+        /** Sections menu: open the section panel (close via panel close / backdrop). */
+        onOpenSectionDrawer(sectionId) {
+            if (!sectionId || !this.isSectionChecked(sectionId)) {
+                return;
+            }
+            this.openDrawerId = sectionId;
+        },
+        onCloseSectionPanel() {
+            this.openDrawerId = null;
+        },
+        recordActionResult(entry) {
+            if (!entry) {
+                return;
+            }
+            this.actionResults = [...(this.actionResults || []), entry];
+            this.markSessionDirty("minor");
+        },
+        clearLiteratureEvidenceActionResults() {
+            this.actionResults = (this.actionResults || []).filter(
+                (entry) => entry?.kind !== GP2_ACTION_RESULT_KIND_LITERATURE_EVIDENCE
+            );
+        },
+        onOpenActionResult(entry) {
+            if (!entry || entry.kind !== GP2_ACTION_RESULT_KIND_LITERATURE_EVIDENCE) {
+                return;
+            }
+            if (
+                !this.literatureEvidenceState?.loaded &&
+                !this.literatureEvidenceState?.loading
+            ) {
+                return;
+            }
+            this.activeResearchPanelId = "literatureEvidence";
         },
         onOpenGenePubmedHits({ gene, hitCount } = {}) {
             const nextGene = String(gene || "").trim();
@@ -2087,6 +2167,7 @@ export default Vue.component("gp2-browser", {
                     row
                 ),
             };
+            this.markSessionDirty("minor");
         },
         /**
          * Starring from a QTL dot. The row carries the full raw QTL row
@@ -2103,6 +2184,7 @@ export default Vue.component("gp2-browser", {
                     "qtl"
                 ),
             };
+            this.markSessionDirty("minor");
         },
         async onSetReferenceVariant(row) {
             if (!row || !this.searchSession) {
@@ -2999,6 +3081,10 @@ export default Vue.component("gp2-browser", {
                 this.exportSession();
                 return;
             }
+            if (payload.action === "saveSessionUpdates") {
+                this.onSaveSessionUpdates();
+                return;
+            }
             if (payload.action === "exportHtmlReport") {
                 this.exportHtmlReport();
                 return;
@@ -3126,6 +3212,13 @@ export default Vue.component("gp2-browser", {
                 if (newlyChecked.includes("gene-scores")) {
                     this.maybeLoadGeneScores({ force: true });
                 }
+                this.markSessionDirty("minor");
+            } else if (
+                (this.visibleSectionIds || []).length !== prevSet.size ||
+                (this.visibleSectionIds || []).some((id) => !prevSet.has(id)) ||
+                [...prevSet].some((id) => !(this.visibleSectionIds || []).includes(id))
+            ) {
+                this.markSessionDirty("minor");
             }
         },
         onQtlLoadWithSearchUpdate(enabled) {
@@ -3435,12 +3528,16 @@ export default Vue.component("gp2-browser", {
                 this.literatureEvidenceState = emptyLiteratureEvidenceState();
                 this.literatureEvidenceReportAssistant = false;
                 this.literatureEvidenceAssistantStepId = null;
+                this.clearLiteratureEvidenceActionResults();
                 if (!next) {
                     this.lastAiSummaryMessage = null;
                 }
             }
             if (!next) {
                 this.lastAiSummaryMessage = null;
+                this.actionResults = (this.actionResults || []).filter(
+                    (entry) => entry?.kind === GP2_ACTION_RESULT_KIND_LITERATURE_EVIDENCE
+                );
             }
         },
         /** Open Actions only when Settings → Suggest Actions is enabled. */
@@ -3522,52 +3619,141 @@ export default Vue.component("gp2-browser", {
                 window.alert(error?.message || "Could not export HTML report.");
             }
         },
+        buildCurrentSessionPayload() {
+            const payload = exportVariantSifterSession({
+                projectId: this.projectId,
+                searchSession: this.searchSession,
+                associationsState: this.associationsState,
+                genesState: this.genesState,
+                plotOverlaysState: this.plotOverlaysState,
+                plotMarkersState: this.plotMarkersState,
+                credibleSetsState: this.credibleSetsState,
+                globalEnrichmentState: this.globalEnrichmentState,
+                v2gState: this.v2gState,
+                s2gState: this.s2gState,
+                regionZoom: this.regionZoom,
+                regionZoomOut: this.regionZoomOut,
+                regionViewArea: this.regionViewArea,
+                regionShiftBp: this.regionShiftBp,
+                dataRegion: this.dataRegion,
+                openDrawerId: this.openDrawerId,
+                dataTableOpen: this.dataTableOpen,
+                visibleSectionIds: this.visibleSectionIds,
+                mappingState: this.mappingState,
+                workspaceMappingFilter: this.workspaceMappingFilter,
+            });
+            payload.gp2 = buildGp2SessionExtras({
+                qtlState: this.qtlState,
+                geneScoresState: this.geneScoresState,
+                assistantState: this.assistantState,
+                literatureEvidenceState: this.literatureEvidenceState,
+                aiSummaryMessage: this.lastAiSummaryMessage,
+                actionResults: this.actionResults,
+                visibleSectionIds: this.visibleSectionIds,
+                viewingCenterBp: this.viewingCenterBp,
+                viewingRegionWidthBp: this.viewingRegionWidthBp,
+                enableAiSupport: this.enableAiSupport,
+                qtlLoadWithSearch: this.qtlLoadWithSearch,
+                qtlDefaultType: this.qtlDefaultType,
+                qtlDefaultTissue: this.qtlDefaultTissue,
+            });
+            return payload;
+        },
+        linkSessionFile({ fileName = "", fileHandle = null } = {}) {
+            this.sessionFileName = basenameSessionFileName(fileName);
+            this.sessionFileHandle = fileHandle || null;
+            this.clearSessionDirty();
+        },
+        clearSessionFileLink() {
+            this.sessionFileName = "";
+            this.sessionFileHandle = null;
+            this.clearSessionDirty();
+        },
+        clearSessionDirty() {
+            this.sessionDirty = false;
+            this.sessionDirtyKind = this.hasLinkedSessionFile ? "minor" : "unsaved";
+            this.sessionSavePromptDismissed = false;
+        },
+        /**
+         * @param {"unsaved"|"minor"|"search"} kind
+         */
+        markSessionDirty(kind = "minor") {
+            if (!this.searchSession || !this.canvasActive) {
+                return;
+            }
+            const linked = this.hasLinkedSessionFile;
+            let nextKind = kind;
+            if (!linked) {
+                nextKind = "unsaved";
+            } else if (kind === "unsaved") {
+                nextKind = "minor";
+            }
+            // Phenotype/region changes stay elevated over routine updates.
+            if (this.sessionDirty && this.sessionDirtyKind === "search") {
+                nextKind = "search";
+            }
+            this.sessionDirty = true;
+            this.sessionDirtyKind = nextKind;
+            this.sessionSavePromptDismissed = false;
+        },
+        dismissSessionSavePrompt() {
+            this.sessionSavePromptDismissed = true;
+        },
+        onSessionSavePromptExport() {
+            this.exportSession();
+        },
+        async onSaveSessionUpdates() {
+            if (!this.searchSession || this.sessionSaveBusy) {
+                return;
+            }
+            if (!this.hasLinkedSessionFile) {
+                this.exportSession();
+                return;
+            }
+            try {
+                this.sessionSaveBusy = true;
+                const payload = this.buildCurrentSessionPayload();
+                const result = await saveGp2SessionUpdates({
+                    payload,
+                    fileHandle: this.sessionFileHandle,
+                    fileName: this.sessionFileName,
+                    saveJsonBundle,
+                });
+                if (result?.ok) {
+                    this.linkSessionFile({
+                        fileName: result.filename || this.sessionFileName,
+                        fileHandle: result.usedFileHandle
+                            ? this.sessionFileHandle
+                            : this.sessionFileHandle,
+                    });
+                    // If save-picker created a new file without returning a handle,
+                    // keep the name so Save updates stays available.
+                    if (result.filename) {
+                        this.sessionFileName = basenameSessionFileName(result.filename);
+                    }
+                    this.clearSessionDirty();
+                }
+            } catch (error) {
+                window.alert(error?.message || "Could not save session updates.");
+            } finally {
+                this.sessionSaveBusy = false;
+            }
+        },
         async onExportSessionConfirm({ filename }) {
             if (this.exportSessionBusy) {
                 return;
             }
 
             try {
-                const payload = exportVariantSifterSession({
-                    projectId: this.projectId,
-                    searchSession: this.searchSession,
-                    associationsState: this.associationsState,
-                    genesState: this.genesState,
-                    plotOverlaysState: this.plotOverlaysState,
-                    plotMarkersState: this.plotMarkersState,
-                    credibleSetsState: this.credibleSetsState,
-                    globalEnrichmentState: this.globalEnrichmentState,
-                    v2gState: this.v2gState,
-                    s2gState: this.s2gState,
-                    regionZoom: this.regionZoom,
-                    regionZoomOut: this.regionZoomOut,
-                    regionViewArea: this.regionViewArea,
-                    regionShiftBp: this.regionShiftBp,
-                    dataRegion: this.dataRegion,
-                    openDrawerId: this.openDrawerId,
-                    dataTableOpen: this.dataTableOpen,
-                    visibleSectionIds: this.visibleSectionIds,
-                    mappingState: this.mappingState,
-                    workspaceMappingFilter: this.workspaceMappingFilter,
-                });
-                payload.gp2 = buildGp2SessionExtras({
-                    qtlState: this.qtlState,
-                    geneScoresState: this.geneScoresState,
-                    assistantState: this.assistantState,
-                    literatureEvidenceState: this.literatureEvidenceState,
-                    aiSummaryMessage: this.lastAiSummaryMessage,
-                    visibleSectionIds: this.visibleSectionIds,
-                    viewingCenterBp: this.viewingCenterBp,
-                    viewingRegionWidthBp: this.viewingRegionWidthBp,
-                    enableAiSupport: this.enableAiSupport,
-                    qtlLoadWithSearch: this.qtlLoadWithSearch,
-                    qtlDefaultType: this.qtlDefaultType,
-                    qtlDefaultTissue: this.qtlDefaultTissue,
-                });
+                const payload = this.buildCurrentSessionPayload();
                 this.exportSessionBusy = true;
                 const result = await saveJsonBundle(filename, payload);
                 if (result.ok) {
                     this.exportSessionOpen = false;
+                    this.linkSessionFile({
+                        fileName: result.filename || filename,
+                        fileHandle: null,
+                    });
                 }
             } catch (error) {
                 window.alert(error.message || "Could not export session.");
@@ -3575,12 +3761,49 @@ export default Vue.component("gp2-browser", {
                 this.exportSessionBusy = false;
             }
         },
-        openSessionImport() {
+        async openSessionImport() {
+            try {
+                const picked = await openGp2SessionFileViaPicker();
+                if (picked?.cancelled) {
+                    return;
+                }
+                if (picked?.payload) {
+                    await this.applySessionPayload(picked.payload, {
+                        fileName: picked.fileName,
+                        fileHandle: picked.fileHandle,
+                    });
+                    return;
+                }
+            } catch (error) {
+                const message = String(
+                    error?.message || "Could not import session."
+                ).replace(/Variant Sifter/gi, "GP2 Browser");
+                window.alert(message);
+                return;
+            }
+
             const input = this.$refs.sessionImportInput;
             if (input) {
                 input.value = "";
                 input.click();
             }
+        },
+        async applySessionPayload(payload, { fileName = "", fileHandle = null } = {}) {
+            const projectId = normalizeProjectId(payload.projectId);
+            const phenotypes = projectPhenotypes(projectId, GP2_BROWSER_PHENOTYPES);
+            const restored = importVariantSifterSession(payload, phenotypes);
+            const gp2SectionIds =
+                payload?.gp2?.visibleSectionIds ?? payload?.ui?.visibleSectionIds;
+            restored.visibleSectionIds = Array.isArray(gp2SectionIds)
+                ? gp2NormalizeVisibleSectionIds(gp2SectionIds, this.sections)
+                : gp2DefaultVisibleSectionIds(this.sections);
+            if (typeof payload?.ui?.openDrawerId === "string") {
+                restored.openDrawerId = payload.ui.openDrawerId;
+            }
+            this.projectId = projectId;
+            this.syncUrlProjectParam();
+            this.applyImportedSession(restored, restoreGp2SessionExtras(payload));
+            this.linkSessionFile({ fileName, fileHandle });
         },
         async onSessionFileSelected(event) {
             const file = event.target.files?.[0];
@@ -3590,23 +3813,10 @@ export default Vue.component("gp2-browser", {
 
             try {
                 const payload = await readSessionFile(file);
-                const projectId = normalizeProjectId(payload.projectId);
-                const phenotypes = projectPhenotypes(
-                    projectId,
-                    GP2_BROWSER_PHENOTYPES
-                );
-                const restored = importVariantSifterSession(payload, phenotypes);
-                const gp2SectionIds =
-                    payload?.gp2?.visibleSectionIds ?? payload?.ui?.visibleSectionIds;
-                restored.visibleSectionIds = Array.isArray(gp2SectionIds)
-                    ? gp2NormalizeVisibleSectionIds(gp2SectionIds, this.sections)
-                    : gp2DefaultVisibleSectionIds(this.sections);
-                if (typeof payload?.ui?.openDrawerId === "string") {
-                    restored.openDrawerId = payload.ui.openDrawerId;
-                }
-                this.projectId = projectId;
-                this.syncUrlProjectParam();
-                this.applyImportedSession(restored, restoreGp2SessionExtras(payload));
+                await this.applySessionPayload(payload, {
+                    fileName: file.name,
+                    fileHandle: null,
+                });
             } catch (error) {
                 const message = String(
                     error?.message || "Could not import session."
@@ -3799,6 +4009,14 @@ export default Vue.component("gp2-browser", {
             this.lastAiSummaryMessage = this.enableAiSupport
                 ? gp2Extras?.aiSummaryMessage || null
                 : null;
+            this.actionResults = Array.isArray(gp2Extras?.actionResults)
+                ? gp2Extras.actionResults
+                : [];
+            if (!this.enableAiSupport) {
+                this.actionResults = this.actionResults.filter(
+                    (entry) => entry?.kind === GP2_ACTION_RESULT_KIND_LITERATURE_EVIDENCE
+                );
+            }
             this.viewingCenterBp = gp2Extras?.viewingCenterBp ?? null;
             this.viewingRegionWidthBp = gp2Extras?.viewingRegionWidthBp ?? 0;
             if (!gp2Extras?.qtlRows?.length) {
@@ -4372,6 +4590,7 @@ export default Vue.component("gp2-browser", {
             this.literatureEvidenceAssistantStepId = null;
             this.literatureEvidenceActionToken += 1;
             this.lastAiSummaryMessage = null;
+            this.actionResults = [];
             if (this.activeResearchPanelId === "literatureEvidence") {
                 this.activeResearchPanelId = null;
             }
@@ -4400,6 +4619,7 @@ export default Vue.component("gp2-browser", {
             this.welcomeInitialValues = null;
             this.welcomeOpen = true;
             this.canvasActive = false;
+            this.clearSessionFileLink();
             this.clearUrlSearchParams();
         },
         clearUrlSearchParams() {
@@ -4425,6 +4645,7 @@ export default Vue.component("gp2-browser", {
             }
             if (addPhenotype && phenotype) {
                 this.loadAssociationPhenotypeSeries(phenotype);
+                this.markSessionDirty("search");
                 return;
             }
             const subAncestries = [
@@ -4436,6 +4657,7 @@ export default Vue.component("gp2-browser", {
             // GP2_MAX_ACTIVE_REGION_WIDTH_BP is Infinity — do not center-trim
             // or alert on wide search regions (Variant Sifter's 500 kb cap).
             const searchSession = session;
+            const linkedBeforeSearch = this.hasLinkedSessionFile;
 
             this.searchSession = searchSession;
             this.pendingSubAncestries = parseSubAncestriesParam(
@@ -4455,6 +4677,7 @@ export default Vue.component("gp2-browser", {
             this.literatureEvidenceAssistantStepId = null;
             this.literatureEvidenceActionToken += 1;
             this.lastAiSummaryMessage = null;
+            this.actionResults = [];
             if (this.activeResearchPanelId === "literatureEvidence") {
                 this.activeResearchPanelId = null;
             }
@@ -4503,6 +4726,13 @@ export default Vue.component("gp2-browser", {
             this.applyQtlSearchDefaults();
             this.maybeLoadQtlEvidences();
             this.maybeLoadGeneScores({ force: true });
+            // Encourage saving: linked files treat phenotype/region as search
+            // changes; brand-new work asks for an export.
+            if (linkedBeforeSearch) {
+                this.markSessionDirty("search");
+            } else {
+                this.markSessionDirty("unsaved");
+            }
         },
         syncCredibleSetsToActiveRegion(activeRegion) {
             if (
@@ -7977,17 +8207,28 @@ export default Vue.component("gp2-browser", {
                 const summaryMessage = formatGp2AiSummaryMessage(result);
                 this.lastAiSummaryMessage = summaryMessage;
                 this.markAssistantStepState(resolvedStepId, "done");
+                let threadEntryId = null;
                 if (!silent) {
+                    const nextThreadEntries = replacePendingAssistantEntry(
+                        this.assistantState.threadEntries,
+                        summaryMessage
+                    );
+                    const resultEntry = [...nextThreadEntries]
+                        .reverse()
+                        .find(
+                            (entry) =>
+                                entry?.isStepResult &&
+                                !entry.pending &&
+                                String(entry.text || "").trim() === summaryMessage
+                        );
+                    threadEntryId = resultEntry?.id || null;
                     this.assistantState = {
                         ...this.assistantState,
                         executing: keepExecuting ? true : false,
                         executionProgressLabel: keepExecuting
                             ? "AI summary ready — continuing…"
                             : "",
-                        threadEntries: replacePendingAssistantEntry(
-                            this.assistantState.threadEntries,
-                            summaryMessage
-                        ),
+                        threadEntries: nextThreadEntries,
                     };
                 } else if (!keepExecuting) {
                     this.assistantState = {
@@ -7996,6 +8237,9 @@ export default Vue.component("gp2-browser", {
                         executionProgressLabel: "",
                     };
                 }
+                this.recordActionResult(
+                    createGp2AiSummaryActionResult(summaryMessage, { threadEntryId })
+                );
                 if (offerNext) {
                     this.offerRemainingResearchAction(GP2_AI_SUMMARY_ACTION_ID);
                 }
@@ -8050,7 +8294,11 @@ export default Vue.component("gp2-browser", {
                 ]),
             };
         },
-        finishLiteratureEvidenceAssistantRun({ ok = true, errorMessage = null } = {}) {
+        finishLiteratureEvidenceAssistantRun({
+            ok = true,
+            errorMessage = null,
+            recordResult = false,
+        } = {}) {
             const stepId = this.literatureEvidenceAssistantStepId;
             this.literatureEvidenceState.progressLabel = null;
             if (stepId) {
@@ -8065,6 +8313,16 @@ export default Vue.component("gp2-browser", {
                     executing: false,
                     executionProgressLabel: "",
                 };
+            }
+            if (ok && recordResult && this.literatureEvidenceState?.loaded) {
+                this.recordActionResult(
+                    createGp2LiteratureEvidenceActionResult({
+                        paperCount: Array.isArray(this.literatureEvidenceState.papers)
+                            ? this.literatureEvidenceState.papers.length
+                            : null,
+                        pubmedHitTotal: this.literatureEvidenceState.pubmedHits?.total,
+                    })
+                );
             }
             this.literatureEvidenceReportAssistant = false;
             this.literatureEvidenceAssistantStepId = null;
@@ -8186,6 +8444,7 @@ export default Vue.component("gp2-browser", {
             // Fresh LE state after SG so loadLiteratureEvidence always refetches.
             if (!this.literatureEvidenceState.loading) {
                 this.literatureEvidenceState = emptyLiteratureEvidenceState();
+                this.clearLiteratureEvidenceActionResults();
             }
             this.setLiteratureEvidenceProgress("Stage 2/2: searching PubMed…");
 
@@ -8228,6 +8487,7 @@ export default Vue.component("gp2-browser", {
             this.literatureEvidenceReportAssistant = false;
             this.literatureEvidenceAssistantStepId = null;
             this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.clearLiteratureEvidenceActionResults();
 
             const openPanel = () => {
                 this.activeResearchPanelId = "literatureEvidence";
@@ -8378,7 +8638,10 @@ export default Vue.component("gp2-browser", {
                 );
 
                 if (!result.papers.length) {
-                    this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                    this.finishLiteratureEvidenceAssistantRun({
+                        ok: true,
+                        recordResult: true,
+                    });
                     return;
                 }
 
@@ -8387,7 +8650,10 @@ export default Vue.component("gp2-browser", {
                         "Literature evidence is ready in the panel (paper list with highlights)."
                     );
                     const offerNext = this.literatureEvidenceReportAssistant;
-                    this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                    this.finishLiteratureEvidenceAssistantRun({
+                        ok: true,
+                        recordResult: true,
+                    });
                     if (offerNext) {
                         this.offerRemainingResearchAction(
                             GP2_LITERATURE_EVIDENCE_ACTION_ID
@@ -8419,7 +8685,10 @@ export default Vue.component("gp2-browser", {
                     "Literature evidence is ready in the panel."
                 );
                 const offerNext = this.literatureEvidenceReportAssistant;
-                this.finishLiteratureEvidenceAssistantRun({ ok: true });
+                this.finishLiteratureEvidenceAssistantRun({
+                    ok: true,
+                    recordResult: true,
+                });
                 if (offerNext) {
                     this.offerRemainingResearchAction(GP2_LITERATURE_EVIDENCE_ACTION_ID);
                 }
@@ -9407,12 +9676,6 @@ export default Vue.component("gp2-browser", {
     position: relative;
     background: #ffffff;
     border-radius: 0 0 11px 11px;
-}
-
-.vks-drawer-rail-slot {
-    flex: 0 0 var(--vks-drawer-tab-width, 30px);
-    width: var(--vks-drawer-tab-width, 30px);
-    align-self: stretch;
 }
 
 .vks-stage {

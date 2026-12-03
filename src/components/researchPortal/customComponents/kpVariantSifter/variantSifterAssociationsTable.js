@@ -1,5 +1,8 @@
 import dataConvert from "@/utils/dataConvert.js";
-import { ASSOCIATIONS_TABLE_FORMAT } from "./variantSifterAssociationsTableFormat.js";
+import {
+    ASSOCIATIONS_TABLE_FORMAT,
+    normalizeAssociationsImpact,
+} from "./variantSifterAssociationsTableFormat.js";
 
 function deriveZScore(row, raw) {
     const existing = row["Z Score"];
@@ -93,6 +96,16 @@ export function formatAssociationRows(
         const zScore = deriveZScore(formatted, raw);
         if (zScore != null && zScore !== "") {
             formatted["Z Score"] = zScore;
+        }
+
+        const impact = normalizeAssociationsImpact(
+            formatted.Impact ?? raw.consequenceImpact
+        );
+        formatted.Impact = impact;
+        if (impact) {
+            formatted.consequenceImpact = impact;
+        } else if (raw.consequenceImpact != null) {
+            formatted.consequenceImpact = raw.consequenceImpact;
         }
 
         return formatted;

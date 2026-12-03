@@ -221,6 +221,8 @@
 <script>
 import {
     ASSOCIATIONS_TABLE_FORMAT,
+    associationsImpactSortValue,
+    formatAssociationsImpactCell,
     resolveAssociationsTopRows,
 } from "./variantSifterAssociationsTableFormat.js";
 import { sortAssociationRowsByPValueAndVariantId } from "./variantSifterAssociationsTable.js";
@@ -512,6 +514,21 @@ export default {
                 }
             });
 
+            if (key === "Impact") {
+                withValues.sort((a, b) => {
+                    const aRank = associationsImpactSortValue(a.Impact);
+                    const bRank = associationsImpactSortValue(b.Impact);
+                    if (aRank === bRank) {
+                        return String(a["Variant ID"] || a.varId || "").localeCompare(
+                            String(b["Variant ID"] || b.varId || "")
+                        );
+                    }
+                    const cmp = aRank > bRank ? 1 : -1;
+                    return ascending ? cmp : -cmp;
+                });
+                return withValues.concat(withoutValues);
+            }
+
             const isNumeric = withValues.length
                 ? typeof withValues[0][key] === "number"
                 : false;
@@ -671,6 +688,10 @@ export default {
             this.showStarredOnly = !this.showStarredOnly;
         },
         formatCell(row, column) {
+            if (column === "Impact") {
+                return formatAssociationsImpactCell(row[column]);
+            }
+
             const value = row[column];
             if (value == null || value === "") {
                 return "";
@@ -960,6 +981,21 @@ export default {
 
 .research-data-table >>> td a:hover {
     color: #004bcf;
+}
+
+.research-data-table >>> .vks-assoc-impact-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4.6rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .byor-tooltip {

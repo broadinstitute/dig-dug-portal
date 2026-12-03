@@ -101,13 +101,25 @@
                 type="button"
                 class="vks-control-btn vks-control-btn--assistant"
                 :class="{ 'is-active': aiAssistantOpen }"
-                title="GP2 Browser actions"
-                aria-label="GP2 Browser actions"
+                :title="actionsButtonTitle"
+                :aria-label="actionsButtonTitle"
                 :aria-expanded="aiAssistantOpen ? 'true' : 'false'"
                 @click="$emit('toggle-assistant')"
             >
                 <span class="vks-control-ai-label" aria-hidden="true">Actions</span>
+                <span
+                    v-if="actionResultsCount > 0"
+                    class="vks-control-results-bubble"
+                    aria-hidden="true"
+                >
+                    {{ actionResultsCountLabel }}
+                </span>
             </button>
+            <GP2BrowserSectionsMenu
+                :sections="sections"
+                :open-drawer-id="openDrawerId"
+                @open-section="$emit('open-section', $event)"
+            />
             <button
                 type="button"
                 class="vks-control-btn"
@@ -125,6 +137,7 @@
 
 <script>
 import { GP2_ZOOM_MIN_WIDTH_BP } from "./gp2BrowserViewingRegion.js";
+import GP2BrowserSectionsMenu from "./GP2BrowserSectionsMenu.vue";
 
 let zoomSelectCounter = 0;
 
@@ -155,6 +168,9 @@ function formatKbLabel(widthBp) {
 
 export default {
     name: "GP2BrowserViewportControls",
+    components: {
+        GP2BrowserSectionsMenu,
+    },
     props: {
         viewingRegionWidthBp: {
             type: Number,
@@ -182,6 +198,20 @@ export default {
             type: Boolean,
             default: false,
         },
+        /** Successful reopenable Action Results count for the Actions badge bubble. */
+        actionResultsCount: {
+            type: Number,
+            default: 0,
+        },
+        /** Checked/visible sections for the Sections menu. */
+        sections: {
+            type: Array,
+            default: () => [],
+        },
+        openDrawerId: {
+            type: String,
+            default: null,
+        },
         settingsOpen: {
             type: Boolean,
             default: false,
@@ -199,6 +229,17 @@ export default {
         };
     },
     computed: {
+        actionResultsCountLabel() {
+            const count = Math.max(0, Math.round(Number(this.actionResultsCount) || 0));
+            return count > 99 ? "99+" : String(count);
+        },
+        actionsButtonTitle() {
+            const count = Number(this.actionResultsCount);
+            if (Number.isFinite(count) && count > 0) {
+                return `GP2 Browser actions, ${count} result${count === 1 ? "" : "s"}`;
+            }
+            return "GP2 Browser actions";
+        },
         sliderMinBp() {
             return GP2_ZOOM_MIN_WIDTH_BP;
         },
@@ -495,6 +536,7 @@ export default {
 }
 
 .vks-control-btn--assistant {
+    position: relative;
     width: auto;
     min-width: var(--vks-toolbar-row, 28px);
     padding: 0 8px;
@@ -507,11 +549,36 @@ export default {
     line-height: 1;
 }
 
+.vks-control-results-bubble {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    z-index: 1;
+    box-sizing: border-box;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--cfde-orange, #e07b39);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 0 0 2px #ffffff;
+}
+
 .vks-control-btn:hover,
 .vks-control-btn.is-active {
     color: #ffffff;
     background: var(--cfde-blue, #2c5c97);
     border-color: var(--cfde-blue, #2c5c97);
+}
+
+.vks-control-btn--assistant:hover .vks-control-results-bubble,
+.vks-control-btn--assistant.is-active .vks-control-results-bubble {
+    box-shadow: 0 0 0 2px var(--cfde-blue, #2c5c97);
 }
 
 .vks-control-btn:focus-visible {
