@@ -32,6 +32,15 @@
                 {{ exportLabel }}
             </button>
             <button
+                v-if="showContinueWithoutSaving"
+                type="button"
+                class="gp2-session-save-prompt-btn gp2-session-save-prompt-btn--secondary"
+                :disabled="busy"
+                @click="$emit('continue-without-saving')"
+            >
+                Continue without saving
+            </button>
+            <button
                 type="button"
                 class="gp2-session-save-prompt-dismiss"
                 :disabled="busy"
@@ -65,6 +74,14 @@ export default {
             type: String,
             default: "",
         },
+        /**
+         * When set, prompt is a leave-guard before replacing the workspace.
+         * `newSession` | `importSession`
+         */
+        leaveAction: {
+            type: String,
+            default: "",
+        },
         topPx: {
             type: Number,
             default: 53,
@@ -79,19 +96,43 @@ export default {
             const top = Math.max(0, Math.round(Number(this.topPx) || 0));
             return { top: `${top + 10}px` };
         },
+        isLeavePrompt() {
+            return (
+                this.leaveAction === "newSession" ||
+                this.leaveAction === "importSession"
+            );
+        },
         showSaveUpdates() {
             return this.kind === "minor" || this.kind === "search";
         },
         showExport() {
+            if (this.isLeavePrompt) {
+                return true;
+            }
             return this.kind === "unsaved" || this.kind === "search";
         },
+        showContinueWithoutSaving() {
+            return this.isLeavePrompt;
+        },
         exportLabel() {
-            if (this.kind === "search") {
+            if (this.kind === "search" && !this.isLeavePrompt) {
                 return "Export as new session";
             }
             return "Export session";
         },
         message() {
+            if (this.leaveAction === "newSession") {
+                if (this.showSaveUpdates && this.fileName) {
+                    return `Starting a new session clears the workspace. Save updates to “${this.fileName}” first?`;
+                }
+                return "Starting a new session clears the workspace. Export a session first to keep your work?";
+            }
+            if (this.leaveAction === "importSession") {
+                if (this.showSaveUpdates && this.fileName) {
+                    return `Importing a session replaces the workspace. Save updates to “${this.fileName}” first?`;
+                }
+                return "Importing a session replaces the workspace. Export a session first to keep your work?";
+            }
             if (this.kind === "search") {
                 return this.fileName
                     ? `Search parameters changed. Save updates to “${this.fileName}”, or export as a new session.`
@@ -117,7 +158,7 @@ export default {
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 10px 12px;
-    max-width: min(420px, calc(100vw - 24px));
+    max-width: min(480px, calc(100vw - 24px));
     padding: 10px 12px;
     border: 1px solid var(--cfde-border, #e6e1d6);
     border-radius: 10px;

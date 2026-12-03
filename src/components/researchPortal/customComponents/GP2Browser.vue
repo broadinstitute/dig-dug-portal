@@ -252,10 +252,12 @@
             :open="showSessionSavePrompt"
             :kind="sessionDirtyKind"
             :file-name="sessionFileName"
+            :leave-action="sessionLeavePendingAction"
             :top-px="assistantPanelTopPx"
             :busy="sessionSaveBusy || exportSessionBusy"
             @save-updates="onSaveSessionUpdates"
             @export-session="onSessionSavePromptExport"
+            @continue-without-saving="onSessionLeaveContinueWithoutSaving"
             @dismiss="dismissSessionSavePrompt"
         />
 
@@ -864,6 +866,8 @@ export default Vue.component("gp2-browser", {
             sessionDirtyKind: "unsaved",
             sessionSavePromptDismissed: false,
             sessionSaveBusy: false,
+            /** `newSession` | `importSession` | "" — leave-guard before replace. */
+            sessionLeavePendingAction: "",
             genePubmedHitsOpen: false,
             genePubmedHitsGene: "",
             genePubmedHitsCount: null,
@@ -1039,12 +1043,18 @@ export default Vue.component("gp2-browser", {
             );
         },
         showSessionSavePrompt() {
+            if (this.sessionLeavePendingAction) {
+                return Boolean(this.searchSession) && this.canvasActive;
+            }
             return (
                 this.sessionDirty &&
                 !this.sessionSavePromptDismissed &&
                 Boolean(this.searchSession) &&
                 this.canvasActive
             );
+        },
+        hasWorkspaceSessionContent() {
+            return Boolean(this.searchSession) && this.canvasActive;
         },
         literatureEvidenceRegionLabel() {
             if (!this.searchSession) {
@@ -1576,6 +1586,7 @@ export default Vue.component("gp2-browser", {
                 ...this.qtlState,
                 selectedTypes: Array.isArray(types) ? types.slice() : [],
             };
+            this.markSessionDirty("minor");
             this.maybeLoadQtlEvidences();
         },
         onQtlSelectedTissuesUpdate(tissues) {
@@ -1583,6 +1594,7 @@ export default Vue.component("gp2-browser", {
                 ...this.qtlState,
                 selectedTissues: Array.isArray(tissues) ? tissues.slice() : [],
             };
+            this.markSessionDirty("minor");
             this.maybeLoadQtlEvidences();
         },
         onQtlPValueMaxUpdate(pValueMax) {
@@ -1590,12 +1602,14 @@ export default Vue.component("gp2-browser", {
                 ...this.qtlState,
                 pValueMax: pValueMax != null ? String(pValueMax) : "",
             };
+            this.markSessionDirty("minor");
         },
         onQtlSelectedGenesUpdate(genes) {
             this.qtlState = {
                 ...this.qtlState,
                 selectedGenes: Array.isArray(genes) ? genes.slice() : [],
             };
+            this.markSessionDirty("minor");
         },
         /**
          * Apply Settings → QTL Default type/tissue to the drawer selection.
@@ -3070,7 +3084,7 @@ export default Vue.component("gp2-browser", {
                 payload.action === "resetSearch" ||
                 payload.action === "newSession"
             ) {
-                this.resetSearch();
+                this.requestSessionLeave("newSession");
                 return;
             }
             if (payload.action === "applyRecentSearch") {
@@ -3090,7 +3104,7 @@ export default Vue.component("gp2-browser", {
                 return;
             }
             if (payload.action === "importSession") {
-                this.openSessionImport();
+                this.requestSessionLeave("importSession");
                 return;
             }
             if (payload.action === "gettingAround") {
@@ -3260,6 +3274,7 @@ export default Vue.component("gp2-browser", {
                 ...this.geneScoresState,
                 visibleFields: Array.isArray(fields) ? fields.slice() : [],
             };
+            this.markSessionDirty("minor");
         },
         maybeLoadGeneScores({ force = false } = {}) {
             if (!this.isSectionChecked("gene-scores")) {
@@ -3697,10 +3712,55 @@ export default Vue.component("gp2-browser", {
             this.sessionSavePromptDismissed = false;
         },
         dismissSessionSavePrompt() {
+            // Cancel a pending leave; otherwise only hide the dirty suggestion.
+            if (this.sessionLeavePendingAction) {
+                this.sessionLeavePendingAction = "";
+                return;
+            }
             this.sessionSavePromptDismissed = true;
         },
         onSessionSavePromptExport() {
             this.exportSession();
+        },
+        /**
+         * Guard New session / Import when the workspace has content.
+         * @param {"newSession"|"importSession"} action
+         */
+        requestSessionLeave(action) {
+            if (action !== "newSession" && action !== "importSession") {
+                return;
+            }
+            if (!this.hasWorkspaceSessionContent) {
+                this.proceedSessionLeave(action);
+                return;
+            }
+            this.sessionLeavePendingAction = action;
+            this.sessionSavePromptDismissed = false;
+        },
+        onSessionLeaveContinueWithoutSaving() {
+            const action = this.sessionLeavePendingAction;
+            this.sessionLeavePendingAction = "";
+            if (action) {
+                this.proceedSessionLeave(action);
+            }
+        },
+        proceedSessionLeave(action) {
+            const next = action || this.sessionLeavePendingAction;
+            this.sessionLeavePendingAction = "";
+            if (next === "importSession") {
+                this.openSessionImport();
+                return;
+            }
+            if (next === "newSession") {
+                this.resetSearch();
+            }
+        },
+        finishSessionLeaveAfterPersist() {
+            const action = this.sessionLeavePendingAction;
+            if (!action) {
+                return;
+            }
+            this.proceedSessionLeave(action);
         },
         async onSaveSessionUpdates() {
             if (!this.searchSession || this.sessionSaveBusy) {
@@ -3732,6 +3792,7 @@ export default Vue.component("gp2-browser", {
                         this.sessionFileName = basenameSessionFileName(result.filename);
                     }
                     this.clearSessionDirty();
+                    this.finishSessionLeaveAfterPersist();
                 }
             } catch (error) {
                 window.alert(error?.message || "Could not save session updates.");
@@ -3754,6 +3815,7 @@ export default Vue.component("gp2-browser", {
                         fileName: result.filename || filename,
                         fileHandle: null,
                     });
+                    this.finishSessionLeaveAfterPersist();
                 }
             } catch (error) {
                 window.alert(error.message || "Could not export session.");
@@ -4956,6 +5018,7 @@ export default Vue.component("gp2-browser", {
                 variantsLoading: true,
                 variantsError: null,
             };
+            this.markSessionDirty("minor");
 
             try {
                 const rawVariants = isCeSet
@@ -5227,6 +5290,7 @@ export default Vue.component("gp2-browser", {
                 variantsBySet: nextVariantsBySet,
                 variantsError: null,
             };
+            this.markSessionDirty("minor");
         },
         async loadGenesTrack(session) {
             const token = ++this.genesRequestToken;
@@ -6486,11 +6550,13 @@ export default Vue.component("gp2-browser", {
                     this.removeCredibleSetsForAncestry(ancestry, resolvedName);
                 }
                 this.syncUrlSearchParams(this.searchSession);
+                this.markSessionDirty("minor");
                 return;
             }
 
             await this.loadAssociationAncestrySeries(ancestry, phenotype);
             this.syncUrlSearchParams(this.searchSession);
+            this.markSessionDirty("minor");
         },
         async loadAssociationAncestrySeries(ancestry, phenotype = null) {
             const primaryAncestry = primaryAssociationAncestry(this.searchSession);
@@ -7152,18 +7218,21 @@ export default Vue.component("gp2-browser", {
                 ...this.associationsState,
                 filtersIndex,
             };
+            this.markSessionDirty("minor");
         },
         onCredibleSetsPanelFiltersUpdate(panelFilters) {
             this.credibleSetsState = {
                 ...this.credibleSetsState,
                 panelFilters: cloneCredibleSetsPanelFilters(panelFilters),
             };
+            this.markSessionDirty("minor");
         },
         onGenesSelectedTypesUpdate(selectedTypes) {
             this.genesState = {
                 ...this.genesState,
                 selectedTypes: normalizeSelectedGeneTypes(selectedTypes),
             };
+            this.markSessionDirty("minor");
         },
         async refreshAssistantLlmHealth() {
             const health = await fetchInteractiveLlmHealth();
@@ -7350,12 +7419,12 @@ export default Vue.component("gp2-browser", {
                 return;
             }
             if (actionId === "import_session") {
-                this.openSessionImport();
+                this.requestSessionLeave("importSession");
                 this.markAssistantStepState(stepId, "done");
                 return;
             }
             if (actionId === "reset_search") {
-                this.resetSearch();
+                this.requestSessionLeave("newSession");
                 this.markAssistantStepState(stepId, "done");
                 return;
             }
@@ -8915,6 +8984,7 @@ export default Vue.component("gp2-browser", {
                 ...this.globalEnrichmentState,
                 selectedAnnotations: [...selectedAnnotations],
             };
+            this.markSessionDirty("minor");
         },
         onSelectGePlotTissue({
             annotation,
@@ -8980,12 +9050,14 @@ export default Vue.component("gp2-browser", {
                     nextActive
                 ),
             };
+            this.markSessionDirty("minor");
         },
         onGeEnabledMutedAnnotationsUpdate(enabledMutedAnnotations) {
             this.globalEnrichmentState = {
                 ...this.globalEnrichmentState,
                 enabledMutedAnnotations: [...enabledMutedAnnotations],
             };
+            this.markSessionDirty("minor");
         },
         onGeEnabledMutedAnnotationTissuesUpdate(enabledMutedAnnotationTissues) {
             this.globalEnrichmentState = {
@@ -8994,6 +9066,7 @@ export default Vue.component("gp2-browser", {
                     ...(enabledMutedAnnotationTissues || {}),
                 },
             };
+            this.markSessionDirty("minor");
         },
         onGeDisabledAnnotationTissuesUpdate(disabledAnnotationTissues) {
             this.globalEnrichmentState = {
@@ -9002,12 +9075,14 @@ export default Vue.component("gp2-browser", {
                     ...(disabledAnnotationTissues || {}),
                 },
             };
+            this.markSessionDirty("minor");
         },
         onGeTissueTrackSortUpdate(tissueTrackSort) {
             this.globalEnrichmentState = {
                 ...this.globalEnrichmentState,
                 tissueTrackSort: normalizeGeTissueTrackSort(tissueTrackSort),
             };
+            this.markSessionDirty("minor");
         },
         onGeTrackPValueMaxUpdate(geTrackPValueMax) {
             this.globalEnrichmentState = {
@@ -9016,18 +9091,21 @@ export default Vue.component("gp2-browser", {
                 enabledMutedAnnotationTissues: {},
                 disabledAnnotationTissues: {},
             };
+            this.markSessionDirty("minor");
         },
         onGeSelectedMethodsUpdate(selectedMethods) {
             this.globalEnrichmentState = {
                 ...this.globalEnrichmentState,
                 selectedMethods: normalizeGeFilterStringList(selectedMethods),
             };
+            this.markSessionDirty("minor");
         },
         onGeSelectedSourcesUpdate(selectedSources) {
             this.globalEnrichmentState = {
                 ...this.globalEnrichmentState,
                 selectedSources: normalizeGeFilterStringList(selectedSources),
             };
+            this.markSessionDirty("minor");
         },
         pruneV2gDeselections(tissueData, deselectedMethods, deselectedGenes) {
             const methods = new Set(collectMethodsFromTissueData(tissueData));
@@ -9068,6 +9146,7 @@ export default Vue.component("gp2-browser", {
                 error: null,
                 ...pruned,
             };
+            this.markSessionDirty("minor");
 
             const toFetch = nextSelected.filter((tissue) => !Array.isArray(prevData[tissue]));
             if (!toFetch.length) {
@@ -9168,18 +9247,21 @@ export default Vue.component("gp2-browser", {
                     ? [...deselectedMethods]
                     : [],
             };
+            this.markSessionDirty("minor");
         },
         onV2gDeselectedGenesUpdate(deselectedGenes) {
             this.v2gState = {
                 ...this.v2gState,
                 deselectedGenes: Array.isArray(deselectedGenes) ? [...deselectedGenes] : [],
             };
+            this.markSessionDirty("minor");
         },
         onQtlDeselectedGenesUpdate(deselectedGenes) {
             this.qtlState = {
                 ...this.qtlState,
                 deselectedGenes: Array.isArray(deselectedGenes) ? [...deselectedGenes] : [],
             };
+            this.markSessionDirty("minor");
         },
         onV2gDeselectedTissuesUpdate(deselectedTissues) {
             this.v2gState = {
@@ -9188,6 +9270,7 @@ export default Vue.component("gp2-browser", {
                     ? [...deselectedTissues]
                     : [],
             };
+            this.markSessionDirty("minor");
         },
         onV2gDeselectedBiosamplesUpdate(deselectedBiosamples) {
             this.v2gState = {
@@ -9196,12 +9279,14 @@ export default Vue.component("gp2-browser", {
                     ? [...deselectedBiosamples]
                     : [],
             };
+            this.markSessionDirty("minor");
         },
         onV2gViewModeUpdate(viewMode) {
             this.v2gState = {
                 ...this.v2gState,
                 viewMode: normalizeV2gViewMode(viewMode),
             };
+            this.markSessionDirty("minor");
         },
         async onS2gLoad() {
             const region =
@@ -9267,6 +9352,7 @@ export default Vue.component("gp2-browser", {
             this.s2gRequestToken += 1;
             this.lastS2gRegion = null;
             this.s2gState = emptyS2gState();
+            this.markSessionDirty("minor");
         },
         onS2gDeselectedMethodsUpdate(deselectedMethods) {
             this.s2gState = {
@@ -9275,12 +9361,14 @@ export default Vue.component("gp2-browser", {
                     ? [...deselectedMethods]
                     : [],
             };
+            this.markSessionDirty("minor");
         },
         onS2gDeselectedGenesUpdate(deselectedGenes) {
             this.s2gState = {
                 ...this.s2gState,
                 deselectedGenes: Array.isArray(deselectedGenes) ? [...deselectedGenes] : [],
             };
+            this.markSessionDirty("minor");
         },
         onGeSelectedBiosamplesUpdate(selectedBiosamples) {
             const next = normalizeGeSelectedBiosamples(selectedBiosamples);
@@ -9295,6 +9383,7 @@ export default Vue.component("gp2-browser", {
                 ...this.globalEnrichmentState,
                 selectedBiosamples: next,
             };
+            this.markSessionDirty("minor");
         },
         onGeActiveAnnotationUpdate(activeAnnotation) {
             const nextAnnotation = activeAnnotation || null;
@@ -9318,6 +9407,7 @@ export default Vue.component("gp2-browser", {
                 selectedBiosamples: [],
                 biosampleLoading: false,
             };
+            this.markSessionDirty("minor");
         },
         onGeSelectedTissuesUpdate(selectedTissues) {
             const next = Array.isArray(selectedTissues)
@@ -9344,6 +9434,7 @@ export default Vue.component("gp2-browser", {
                 selectedTissuesByAnnotation: nextMap,
                 selectedTissues: next,
             };
+            this.markSessionDirty("minor");
         },
         onGeBiosampleTissueRegionsUpdate(payload = {}) {
             const previous = this.globalEnrichmentState?.biosampleRegionsByAnnotation;
@@ -9480,6 +9571,7 @@ export default Vue.component("gp2-browser", {
                 return;
             }
             this.mappingState = next;
+            this.markSessionDirty("minor");
             if (normalizeWorkspaceMappingFilter(this.workspaceMappingFilter)) {
                 if (!next.selectedCategoryIds.length) {
                     this.workspaceMappingFilter = emptyWorkspaceMappingFilter();
@@ -9491,9 +9583,11 @@ export default Vue.component("gp2-browser", {
         onWorkspaceFilterActiveUpdate(active) {
             if (active) {
                 this.applyWorkspaceMappingFilter({ quiet: false });
+                this.markSessionDirty("minor");
                 return;
             }
             this.workspaceMappingFilter = emptyWorkspaceMappingFilter();
+            this.markSessionDirty("minor");
         },
         applyWorkspaceMappingFilter({ quiet = false } = {}) {
             // Layer 3 only: build a derived filter snapshot from current mapping
@@ -9552,6 +9646,7 @@ export default Vue.component("gp2-browser", {
                 ...this.v2gState,
                 selectedLinks: next,
             };
+            this.markSessionDirty("minor");
         },
         onS2gSelectedLinksUpdate(selectedLinks) {
             const next = normalizeV2gSelectedLinks(selectedLinks);
@@ -9566,6 +9661,7 @@ export default Vue.component("gp2-browser", {
                 ...this.s2gState,
                 selectedLinks: next,
             };
+            this.markSessionDirty("minor");
         },
         onGeBiosampleFilterOptionsUpdate(options = {}) {
             const nextMethods = [
