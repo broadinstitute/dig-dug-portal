@@ -4,13 +4,14 @@ import "../../assets/layout.css";
 import "../../assets/pkb-styles.css";
 import { pankbaseMixin } from "@/portals/PanKbase/mixins/pankbaseMixin.js";
 
-import LigerBrowser from "@/components/researchPortal/LIGER/LigerBrowser.vue";
+//import LigerBrowser from "@/components/researchPortal/LIGER/LigerBrowser.vue";
+import CellEvolutionBrowser from "@/components/researchPortal/LIGER/v2/CellEvolutionBrowser.vue";
 
 new Vue({
     mixins: [pankbaseMixin],
 
     components: {
-        LigerBrowser
+        CellEvolutionBrowser
     },
 
     data() {
@@ -22,6 +23,7 @@ new Vue({
                 exampleGenes: ["CFTR", "PDX1", "INS"],
                 primaryColor: "#219197",
                 secondaryColor: "#219197",
+                singleCellBrowserUrl: "/single-cell.html"
              },
         };
     },
