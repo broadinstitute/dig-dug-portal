@@ -98,7 +98,7 @@ export default Vue.component("bulk-volcano-plot", {
         caption(){
             let text = `Volcano plot showing differential expression results. `
             text += `Upregulated genes are shown in red, downregulated genes in blue, and non-significant genes in grey `
-            text += `(FDR ≥ [add the significance cut off user chooses]). `
+            text += `(FDR ≥ ${this.renderConfig.pValue}). `
             text += `The horizontal dashed line marks P adj = ${this.pValueFormatter(this.pThresholdMin)}, `
             text += `and the vertical dashed lines mark |log2FC| = ${this.upMin}.`
             let textLines = [];

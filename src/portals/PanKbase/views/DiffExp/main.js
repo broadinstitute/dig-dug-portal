@@ -178,6 +178,7 @@ new Vue({
                     ),
                 },
                 "dot label score": 2,
+                "pValue": this.volcanoYCondition
                 //number of conditions that the value of each dot to meet to have labeled
             };
             return config;
