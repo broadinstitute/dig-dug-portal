@@ -2,7 +2,7 @@
   <div>
     <download-chart
         :chartId="`${plotId}_svg`"
-        :filename="`${plotId}_differential_expression`"
+        :filename="`${$store.state.selectedDataset}_differential_expression`"
         >
     </download-chart>
     <div :id="plotId">

@@ -2,7 +2,7 @@
     <div>
         <download-chart
             :chartId="`vector_volcano_plot_${sectionId}`"
-            :filename="`${plotId}_expression_regulation`"
+            :filename="`${$store.state.selectedDataset}_expression_regulation`"
         ></download-chart>
         <div
             :id="'vector_wrapper_' + sectionId"
