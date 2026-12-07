@@ -13,17 +13,6 @@
               <span>{{ this.maxExp }}</span>
             </div>
         </div>
-        <div style="display:inline-block; width:35%;" class="legend" v-if="sampleGroups.length > 0 && !isNumeric">
-            <strong>Sample groups</strong>
-            <div style="display:flex; margin-top:10px">
-              <template v-for="(sample, sIndex) in sampleGroups" >
-                <span class="group-legend-box" :style="`background-color:${sampleColors[sIndex]}`">
-                    &nbsp;
-                </span>
-                <span class="group-legend-name">{{ sample }}</span>
-              </template>
-            </div>
-        </div>
     </div>
     <div :id="plotId">
     </div>
@@ -138,10 +127,31 @@ export default Vue.component("bulk-heatmap", {
                   .attr("id", `${this.plotId}_svg`)
               .append("g")
                   .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);
+        
+            // TODO label the sample groups
+            let sampleSpacing = 75;
+            let boxHeight = 15;
+            let verticalSpacing = 50;
+            if (!this.isNumeric){
+                for (let i = 0; i < this.sampleGroups.length; i++){
+                    let sample = this.sampleGroups[i];
+                    let sampleStart = (sampleSpacing * i);
+                    this.svg.append('rect')
+                        .attr('x', sampleStart)
+                        .attr('y', height + this.margin.top + verticalSpacing - boxHeight)
+                        .attr("height", boxHeight)
+                        .attr("width", boxHeight)
+                        .attr("fill", this.sampleColors[i]);
+                    this.svg.append("text")
+                        .attr("x", sampleStart + 20)
+                        .attr("y", height + this.margin.top + verticalSpacing)
+                        .text(sample);
+                }
+            }
+
 
           let genesRows = this.plotData.map(d => d.gene);
           let collatedData = this.collateData(this.plotData, this.samplesColumns)
-          let sampleColors = this.sampleColors;
 
           // Build X scales and axis:
           let x = d3.scaleBand()
