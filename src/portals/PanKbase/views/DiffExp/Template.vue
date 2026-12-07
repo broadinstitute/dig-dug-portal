@@ -306,3 +306,8 @@
     color: inherit !important;
 }
 </style>
+<style>
+    .download-chart {
+        margin-bottom: 0px !important;
+    }
+</style>
