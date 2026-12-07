@@ -110,12 +110,16 @@ export default Vue.component("bulk-heatmap", {
               .selectAll("text")
               .remove();
           let width = this.chartWidth - this.margin.left - this.margin.right - this.margin.middleSpacing;
-          let height = this.plotHeight;// - this.margin.top - this.margin.bottom;
+          let height = this.plotHeight;
           let vertPadding = 20;
+          let adjHeight = height + vertPadding;
+
+          this.margin.top = this.margin.top < 20 ? 20 : this.margin.top;
+
           this.svg = d3.select(plotId)
               .append("svg")
                   .attr("width", width + this.margin.left + this.margin.right)
-                  .attr("height", height + this.margin.top + this.margin.bottom + vertPadding)
+                  .attr("height", adjHeight + this.margin.top + this.margin.bottom)
                   .attr("id", `${this.plotId}_svg`)
               .append("g")
                   .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);                
@@ -153,7 +157,7 @@ export default Vue.component("bulk-heatmap", {
             let labelingInterval = Math.round(this.sortedSamples.length / 5);
             let labelingIndex = 0;
           this.svg.append("g")
-              .attr("transform", `translate(0,${height + vertPadding})`)
+              .attr("transform", `translate(0,${adjHeight})`)
               .call(d3.axisBottom(x)) //Need to rotate axis labels!!
               .selectAll("text")
                       .style("text-anchor", "middle")
@@ -171,7 +175,7 @@ export default Vue.component("bulk-heatmap", {
           // Build Y scales and axis:
           let selectedGene = this.selectedGene
           var y = d3.scaleBand()
-              .range([ height + vertPadding, 0 + vertPadding ])
+              .range([ adjHeight, 0 + vertPadding ])
               .domain(genesRows)
               .padding(0.01);
           this.svg.append("g")
@@ -192,7 +196,7 @@ export default Vue.component("bulk-heatmap", {
                 let endPoint = endSample === undefined ? width : x(endSample);
                 this.svg.append('rect')
                     .attr('x', x(startSample))
-                    .attr('y', height + vertPadding + 1)
+                    .attr('y', adjHeight + 1)
                     .attr("height", 15)
                     .attr("width", endPoint - x(startSample))
                     .attr("fill", this.sampleColors[i]);
@@ -280,14 +284,14 @@ export default Vue.component("bulk-heatmap", {
 			this.svg.select("#axisLabelsGroup")
 				.append("text")
 				.attr("x", ((width / 2)))
-				.attr("y", (height + vertPadding + 50))
+				.attr("y", (adjHeight + 50))
 				.text(this.compField.startsWith("disease") ? "Sample group" : this.compField);
 
             this.svg.select("#axisLabelsGroup")
 				.append("text")
 				.attr("transform", 
 					`translate(${- 2.5 * this.margin.legendSpacing
-                        },${(height + vertPadding)/2})rotate(-90)`)
+                        },${(adjHeight)/2})rotate(-90)`)
 				.attr("x", 0)
 				.attr("y", 0)
 				.text("Gene");
