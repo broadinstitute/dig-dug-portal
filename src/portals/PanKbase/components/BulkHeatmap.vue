@@ -167,17 +167,6 @@ export default Vue.component("bulk-heatmap", {
                         return label;
                       });
 
-            this.svg
-                .append("g")
-                .attr("id", "captionLabelsGroup")
-                .attr("transform", "translate(0,0)");
-
-            this.svg.select("#captionLabelsGroup")
-                .append("text")
-                .attr("x", 0)
-                .attr("y", height + this.margin.bottom)
-                .text("Long caption goes here");
-
           // Build Y scales and axis:
           let selectedGene = this.selectedGene
           var y = d3.scaleBand()
