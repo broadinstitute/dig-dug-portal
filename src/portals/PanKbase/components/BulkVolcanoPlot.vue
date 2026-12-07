@@ -114,7 +114,7 @@ export default Vue.component("bulk-volcano-plot", {
                 }
             });
             textLines.push(currentLine);
-            return {bold: "Figure B.", text: textLines};
+            return {bold: "Figure B. ", text: textLines};
         }
     },
     watch: {
@@ -284,10 +284,10 @@ export default Vue.component("bulk-volcano-plot", {
 
             this.svg.select("#axisLabelsGroup")
                 .append("text")
-                .attr("x", 0)
+                .attr("x", margin.left - 27)
                 .attr("y", adjHeight + 100)
                 .attr("font-weight", "bold")
-                .attr("text-anchor", "start")
+                .attr("text-anchor", "end")
                 .attr("font-size", "smaller")
                 .text(this.caption.bold);
 

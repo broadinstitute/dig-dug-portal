@@ -49,6 +49,7 @@ export default Vue.component("bulk-heatmap", {
           sampleColors: [
                 "rgb(092 174 000)",
                 "rgb(116 040 129)"], // Green and purple sample labels for colorblind accessibility
+          captionText: "Heatmap showing the expression of the top differentially expressed genes. Each row is a gene, each column is a sample. Color shows RUV-corrected expression, from low (blue) to high (red)."
         };
     },
     computed: {
@@ -90,6 +91,22 @@ export default Vue.component("bulk-heatmap", {
                 }
             }
             return true;
+        },
+        caption(){
+            let textLines = [];
+            let words = this.captionText.split(" ");
+            let currentLine = "";
+            let maxLineLength = 85;
+            words.forEach(word => {
+                if (currentLine.length + word.length <= maxLineLength){
+                    currentLine = `${currentLine}${word} `;
+                } else {
+                    textLines.push(currentLine);
+                    currentLine = `${word} `;
+                }
+            });
+            textLines.push(currentLine);
+            return {bold: "Figure A. ", text: textLines};
         }
     },
     methods: {
@@ -283,6 +300,27 @@ export default Vue.component("bulk-heatmap", {
 				.attr("x", 0)
 				.attr("y", 0)
 				.text("Gene");
+
+            this.svg.select("#axisLabelsGroup")
+                .append("text")
+                .attr("x", -2)
+                .attr("y", adjHeight + 100)
+                .attr("font-weight", "bold")
+                .attr("text-anchor", "end")
+                .attr("font-size", "smaller")
+                .text(this.caption.bold);
+
+            let captionLineSpace = 15;
+            for (let i = 0; i < this.caption.text.length; i++){
+                this.svg
+                    .select("#axisLabelsGroup")
+                    .append("text")
+                    .attr("x", 0)
+                    .attr("y", adjHeight + 100 + i * captionLineSpace)
+                    .attr("text-anchor", "start")
+                    .attr("font-size", "smaller")
+                    .text(this.caption.text[i]);
+            }
 
         this.loading = false;
       },
