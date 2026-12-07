@@ -568,8 +568,8 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("id", "highlightedGeneBox")
             this.svg.select("#highlightedGeneBox")
                 .append("rect")
-                .attr("x",  0)
-                .attr("y", 2 * this.legendLineSpacing)
+                .attr("x",  (this.chartWidth / 2))
+                .attr("y", 0)
                 .attr("id", "volcano-highlighted-gene-box")
                 .attr("width", 15)
                 .attr("height", 15)
@@ -577,8 +577,8 @@ export default Vue.component("bulk-volcano-plot", {
             this.svg.select("#highlightedGeneBox")
                 .append("text")
                 .attr("id", "volcano-highlighted-gene-text")
-                .attr("x", this.legendLineSpacing)
-                .attr("y", 2 * this.legendLineSpacing + 15)
+                .attr("x", (this.chartWidth / 2) + 20)
+                .attr("y", 15)
                 .text(`highlighted gene (${gene})`);
         },
         dataToClass(value) {
