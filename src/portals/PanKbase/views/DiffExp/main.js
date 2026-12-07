@@ -87,7 +87,7 @@ new Vue({
                 top: 20,
                 bottom: 100,
                 left: 100,
-                right: 0,
+                right: 10,
                 bump: 0,
                 middleSpacing: 0,
                 legendSpacing: 35,
