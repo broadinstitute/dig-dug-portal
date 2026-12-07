@@ -3,7 +3,7 @@
         <pkb-header></pkb-header>
 
         <div class="pkb-body">
-            <LigerBrowser :config="$parent.liger_config" />
+            <CellEvolutionBrowser :config="$parent.liger_config" />
         </div>
 
         <pkb-footer></pkb-footer>
