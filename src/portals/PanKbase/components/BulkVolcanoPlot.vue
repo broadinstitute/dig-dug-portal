@@ -95,6 +95,27 @@ export default Vue.component("bulk-volcano-plot", {
             }
             return null;
         },
+        caption(){
+            let text = `Volcano plot showing differential expression results. `
+            text += `Upregulated genes are shown in red, downregulated genes in blue, and non-significant genes in grey `
+            text += `(FDR ≥ [add the significance cut off user chooses]). `
+            text += `The horizontal dashed line marks P adj = ${this.pThresholdMin},`
+            text += `and the vertical dashed lines mark |log2FC| = ${this.upMin}.`
+            let textLines = [];
+            let words = text.split(" ");
+            let currentLine = "";
+            let maxLineLength = 85;
+            words.forEach(word => {
+                if (currentLine.length + word.length <= maxLineLength){
+                    currentLine = `${currentLine}${word} `;
+                } else {
+                    textLines.push(currentLine);
+                    currentLine = `${word} `;
+                }
+            });
+            textLines.push(currentLine);
+            return {bold: "Figure B.", text: textLines};
+        }
     },
     watch: {
         plotData(newData, oldData) {
@@ -257,21 +278,39 @@ export default Vue.component("bulk-volcano-plot", {
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width / 2)
-                .attr("y", adjHeight + margin.bottom - margin.legendSpacing)
+                .attr("y", adjHeight + 50)
                 .text(this.renderConfig["x axis label"]);
+
+            this.svg.select("#axisLabelsGroup")
+                .append("text")
+                .attr("x", 0)
+                .attr("y", adjHeight + 100)
+                .attr("font-weight", "bold")
+                .attr("text-anchor", "start")
+                .text(this.caption.bold);
+
+            for (let i = 0; i < this.caption.text.length; i++){
+                this.svg
+                    .select("#axisLabelsGroup")
+                    .append("text")
+                    .attr("x", margin.left - 25)
+                    .attr("y", adjHeight + 100 + i * this.legendLineSpacing)
+                    .attr("text-anchor", "start")
+                    .text(this.caption.text[i]);
+            }
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + 50)
-                .attr("y", adjHeight + (margin.bottom/2))
+                .attr("y", adjHeight + 65)
                 .text(`← down-regulated in ${this.upregulatedIn}`);
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width)
-                .attr("y", adjHeight + (margin.bottom/2))
+                .attr("y", adjHeight + 65)
                 .attr("text-anchor", "end")
                 .text(`up-regulated in ${this.upregulatedIn} →`);
 
