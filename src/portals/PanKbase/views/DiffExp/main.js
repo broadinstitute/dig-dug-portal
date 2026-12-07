@@ -85,7 +85,7 @@ new Vue({
             ],
             margin: {
                 top: 20,
-                bottom: 100,
+                bottom: 200,
                 left: 100,
                 right: 10,
                 bump: 0,

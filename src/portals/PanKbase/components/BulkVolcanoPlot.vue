@@ -227,25 +227,33 @@ export default Vue.component("bulk-volcano-plot", {
                 .style("font-size", 12)
                 .style("text-anchor", "middle");
 
+            let labelSpacing = 100;
+
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width / 2)
-                .attr("y", height + margin.bottom - margin.legendSpacing)
+                .attr("y", height + labelSpacing - margin.legendSpacing)
                 .text(this.renderConfig["x axis label"]);
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + 50)
-                .attr("y", height + margin.bottom)
+                .attr("y", height + labelSpacing)
                 .text(`← down-regulated in ${this.upregulatedIn}`);
+            
+            this.svg.select("#axisLabelsGroup")
+                .append("text")
+                .attr("x", margin.left + 50)
+                .attr("y", height + margin.bottom)
+                .text("Long caption goes here"); // TODO shrink font
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width)
-                .attr("y", height + margin.bottom)
+                .attr("y", height + labelSpacing)
                 .attr("text-anchor", "end")
                 .text(`up-regulated in ${this.upregulatedIn} →`);
 
