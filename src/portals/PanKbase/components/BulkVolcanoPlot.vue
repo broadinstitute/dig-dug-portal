@@ -153,6 +153,8 @@ export default Vue.component("bulk-volcano-plot", {
                 margin.right -
                 margin.middleSpacing;
             let height = this.renderConfig["height"];
+            let legendLineSpacing = 20;
+            let adjHeight = this.renderConfig["height"] + (2 * legendLineSpacing);
 
             this.tooltip = d3
                 .select(wrapperClass)
@@ -172,8 +174,6 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("width", width + margin.left + margin.right)
                 .attr("height", height + margin.top + margin.bottom);
 
-
-            let legendHorizontalSpace = 175;
             this.svg.append("rect")
                 .attr("x", 0)
                 .attr("y", 0)
@@ -181,28 +181,28 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("height", 15)
                 .attr("fill", this.red);
             this.svg.append("text")
-                .attr("x", 20)
+                .attr("x", legendLineSpacing)
                 .attr("y", 15)
                 .text("up-regulated genes");
             this.svg.append("rect")
-                .attr("x", legendHorizontalSpace)
-                .attr("y", 0)
+                .attr("x", 0)
+                .attr("y", legendLineSpacing)
                 .attr("width", 15)
                 .attr("height", 15)
                 .attr("fill", this.blue);
             this.svg.append("text")
-                .attr("x", legendHorizontalSpace + 20)
-                .attr("y", 15)
+                .attr("x", legendLineSpacing)
+                .attr("y", legendLineSpacing + 15)
                 .text("down-regulated genes");
             this.svg.append("rect")
-                .attr("x",  2 * legendHorizontalSpace)
-                .attr("y", 0)
+                .attr("x",  0)
+                .attr("y", 2 * legendLineSpacing)
                 .attr("width", 15)
                 .attr("height", 15)
                 .attr("fill", "#ff9900");
             this.svg.append("text")
-                .attr("x", 2 * legendHorizontalSpace + 20)
-                .attr("y", 15)
+                .attr("x", legendLineSpacing)
+                .attr("y", 2 * legendLineSpacing + 15)
                 .text("highlighted gene");
 
 
@@ -243,21 +243,21 @@ export default Vue.component("bulk-volcano-plot", {
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width / 2)
-                .attr("y", height + margin.bottom - margin.legendSpacing)
+                .attr("y", adjHeight + margin.bottom - margin.legendSpacing)
                 .text(this.renderConfig["x axis label"]);
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + 50)
-                .attr("y", height + margin.bottom)
+                .attr("y", adjHeight + margin.bottom)
                 .text(`← down-regulated in ${this.upregulatedIn}`);
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width)
-                .attr("y", height + margin.bottom)
+                .attr("y", adjHeight + margin.bottom)
                 .attr("text-anchor", "end")
                 .text(`up-regulated in ${this.upregulatedIn} →`);
 
@@ -269,7 +269,7 @@ export default Vue.component("bulk-volcano-plot", {
                         "translate(" +
                         (margin.bump + margin.legendSpacing) +
                         "," +
-                        (margin.top + height / 2) +
+                        (margin.top + adjHeight / 2) +
                         ")rotate(-90)"
                     );
                 })
@@ -298,7 +298,7 @@ export default Vue.component("bulk-volcano-plot", {
             this.y = d3
                 .scaleLinear()
                 .domain([yMinVal - yMaxVal * 0.05, yMaxVal + yMaxVal * 0.05])
-                .range([height + margin.top, margin.top]);
+                .range([adjHeight + margin.top, margin.top + (2 * legendLineSpacing)]);
 
             this.svg
                 .attr("transform", "translate(0,0)")
@@ -329,7 +329,7 @@ export default Vue.component("bulk-volcano-plot", {
                         "translate(" +
                         "0" +
                         "," +
-                        (height + margin.top + margin.bump) +
+                        (adjHeight + margin.top + margin.bump) +
                         ")"
                     );
                 })
@@ -352,7 +352,7 @@ export default Vue.component("bulk-volcano-plot", {
                             "x2",
                             this.x(renderConfig["x condition"]["greater than"])
                         )
-                        .attr("y2", margin.top + height)
+                        .attr("y2", margin.top + adjHeight)
                         .attr("stroke", "#cccccc")
                         .style("stroke-width", 1);
                 }
@@ -371,7 +371,7 @@ export default Vue.component("bulk-volcano-plot", {
                             "x2",
                             this.x(renderConfig["x condition"]["lower than"])
                         )
-                        .attr("y2", margin.top + height)
+                        .attr("y2", margin.top + adjHeight)
                         .attr("stroke", "#cccccc")
                         .style("stroke-width", 1);
                 }
