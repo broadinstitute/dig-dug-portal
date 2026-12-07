@@ -44,7 +44,7 @@
                                 <div class="tabs-group">
                                     <div class="tabs-wrapper">
                                         <div class="tab">
-                                            Select a comparison
+                                            Select a test
                                         </div>
                                     </div>
                                     <div class="tabs-section-wrapper">

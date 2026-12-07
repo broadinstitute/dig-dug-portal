@@ -6,7 +6,6 @@
         ></download-chart>
         <div style="display: flex; gap: 5px" class="legends">
             <div style="display: inline-block" class="legend">
-                <strong>Regulation of gene expression</strong>
                 <div style="display: flex; margin-top: 10px">
                     <span
                         class="group-legend-box"
