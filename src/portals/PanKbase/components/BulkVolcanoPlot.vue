@@ -99,7 +99,7 @@ export default Vue.component("bulk-volcano-plot", {
             let text = `Volcano plot showing differential expression results. `
             text += `Upregulated genes are shown in red, downregulated genes in blue, and non-significant genes in grey `
             text += `(FDR ≥ [add the significance cut off user chooses]). `
-            text += `The horizontal dashed line marks P adj = ${this.pThresholdMin},`
+            text += `The horizontal dashed line marks P adj = ${this.pValueFormatter(this.pThresholdMin)}, `
             text += `and the vertical dashed lines mark |log2FC| = ${this.upMin}.`
             let textLines = [];
             let words = text.split(" ");
@@ -137,6 +137,7 @@ export default Vue.component("bulk-volcano-plot", {
     },
     methods: {
         tpmFormatter: Formatters.tpmFormatter,
+        pValueFormatter: Formatters.pValueFormatter,
         renderPlot() {
             let wrapperClass = `.vector-wrapper-${this.canvasId}`;
             let wrapperId = `vector_wrapper_${this.sectionId}`;
@@ -287,15 +288,18 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("y", adjHeight + 100)
                 .attr("font-weight", "bold")
                 .attr("text-anchor", "start")
+                .attr("font-size", "smaller")
                 .text(this.caption.bold);
 
+            let captionLineSpace = 15;
             for (let i = 0; i < this.caption.text.length; i++){
                 this.svg
                     .select("#axisLabelsGroup")
                     .append("text")
                     .attr("x", margin.left - 25)
-                    .attr("y", adjHeight + 100 + i * this.legendLineSpacing)
+                    .attr("y", adjHeight + 100 + i * captionLineSpace)
                     .attr("text-anchor", "start")
+                    .attr("font-size", "smaller")
                     .text(this.caption.text[i]);
             }
 
