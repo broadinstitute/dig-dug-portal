@@ -119,30 +119,10 @@ export default Vue.component("bulk-heatmap", {
           this.svg = d3.select(plotId)
               .append("svg")
                   .attr("width", width + this.margin.left + this.margin.right)
-                  .attr("height", adjHeight + this.margin.top + this.margin.bottom)
+                  .attr("height", height + this.margin.top + this.margin.bottom)
                   .attr("id", `${this.plotId}_svg`)
               .append("g")
                   .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);                
-            
-            let sampleSpacing = 75;
-            let boxHeight = 15;
-            let verticalSpacing = 50;
-            if (!this.isNumeric){
-                for (let i = 0; i < this.sampleGroups.length; i++){
-                    let sample = this.sampleGroups[i];
-                    let sampleStart = (sampleSpacing * i);
-                    this.svg.append('rect')
-                        .attr('x', sampleStart)
-                        .attr('y', height + this.margin.top + verticalSpacing - boxHeight)
-                        .attr("height", boxHeight)
-                        .attr("width", boxHeight)
-                        .attr("fill", this.sampleColors[i]);
-                    this.svg.append("text")
-                        .attr("x", sampleStart + 20)
-                        .attr("y", height + this.margin.top + verticalSpacing)
-                        .text(sample);
-                }
-            }
 
 
           let genesRows = this.plotData.map(d => d.gene);
@@ -188,6 +168,7 @@ export default Vue.component("bulk-heatmap", {
             
             // There may be > 2 conditions in some datasets;
             // using a loop to account for any number
+            let textTopMargin = 10;
             for (let i = 0; i < this.sampleGroups.length; i++){
                 let startSample = this.sortedSamples.find(
                     s => this.diseaseMap[s].groupIndex === i);
@@ -200,7 +181,36 @@ export default Vue.component("bulk-heatmap", {
                     .attr("height", 15)
                     .attr("width", endPoint - x(startSample))
                     .attr("fill", this.sampleColors[i]);
+                if (!this.isNumeric){
+                    let sampleLabel = this.diseaseMap[startSample].group;
+                    this.svg.append("text")
+                        .attr("x", x(startSample))
+                        .attr("y", adjHeight + this.margin.top + textTopMargin)
+                        .text(sampleLabel);
+                }
             }
+
+        /*
+        
+            let sampleSpacing = 75;
+            let boxHeight = 15;
+            let verticalSpacing = 50;
+            if (!this.isNumeric){
+                for (let i = 0; i < this.sampleGroups.length; i++){
+                    let sample = this.sampleGroups[i];
+                    let sampleStart = (sampleSpacing * i);
+                    this.svg.append('rect')
+                        .attr('x', sampleStart)
+                        .attr('y', height + this.margin.top + verticalSpacing - boxHeight)
+                        .attr("height", boxHeight)
+                        .attr("width", boxHeight)
+                        .attr("fill", this.sampleColors[i]);
+                    this.svg.append("text")
+                        .attr("x", sampleStart + 20)
+                        .attr("y", height + this.margin.top + verticalSpacing)
+                        .text(sample);
+                }
+            }*/
 
           // Build color scale
           let scaleDomain, scaleRange;

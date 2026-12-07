@@ -232,7 +232,6 @@ new Vue({
         },
         annotatedDatasets(){
             let prefix = this.findCommonPrefix(this.datasets);
-            console.log(prefix);
             let cellTypes = this.datasets.map(d => {
                 let entry = {
                     dataset: d,
@@ -289,7 +288,6 @@ new Vue({
             this.sampleMetadata = await this.getSampleIds(
                 this.$store.state.selectedDataset
             );
-            console.log("Sample metadata:", JSON.stringify(this.sampleMetadata));
         },
         async getBulkMetadata() {
             let metadataUrl = `${BIO_INDEX_HOST}/api/raw/file/single_cell_all_metadata/dataset_metadata.json.gz`;
