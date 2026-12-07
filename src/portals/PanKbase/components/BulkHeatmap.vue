@@ -5,15 +5,6 @@
         :filename="`${plotId}_differential_expression`"
         >
     </download-chart>
-    <div style="display:flex; gap:5px" class="legends">
-        <div style="display:inline-block; width:65%;" class="legend">
-            <div style="display:flex; margin-top:10px" class="marks">
-              <span>{{ this.minExp }}</span>
-              <div class="gradient" :style="`background: linear-gradient(to right, ${colorScaleArray});`"></div>
-              <span>{{ this.maxExp }}</span>
-            </div>
-        </div>
-    </div>
     <div :id="plotId">
     </div>
   </div>
@@ -126,9 +117,9 @@ export default Vue.component("bulk-heatmap", {
                   .attr("height", height + this.margin.top + this.margin.bottom)
                   .attr("id", `${this.plotId}_svg`)
               .append("g")
-                  .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);
+                  .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);                
         
-            // TODO label the sample groups
+            
             let sampleSpacing = 75;
             let boxHeight = 15;
             let verticalSpacing = 50;
@@ -209,17 +200,61 @@ export default Vue.component("bulk-heatmap", {
 
           // Build color scale
           let scaleDomain, scaleRange;
+          let colorStops = [];
 
           if (this.minExp < 0 && this.maxExp > 0){
+            let zeroPoint = (0 - this.minExp) / (this.maxExp - this.minExp) * 100;
             scaleDomain = [this.minExp, 0, this.maxExp];
             scaleRange = [this.colorNegative, this.colorWeak, this.colorStrong];
+            colorStops.push({offset: "0%", color: this.colorNegative});
+            colorStops.push({offset: `${zeroPoint}%`, color: this.colorWeak});
           } else {
             scaleDomain = [this.minExp, this.maxExp];
             scaleRange = [this.colorWeak, this.colorStrong];
+            colorStops.push({offset: "0%", color: this.colorWeak});
           }
+          colorStops.push ({offset: "100%", color: this.colorStrong});
+
           let colorScale = d3.scaleLinear(scaleDomain, scaleRange);
           let step = 0.01 * (this.maxExp - this.minExp);
           this.colorScaleArray = d3.range(this.minExp, this.maxExp, step).map(t => colorScale(t)).join(', ');
+
+        // Gradient legend
+        let defs = this.svg.append("defs");
+        let linearGradient = defs.append("linearGradient")
+            .attr("id", "linear-gradient");
+        linearGradient
+            .attr("x1", "0%")
+            .attr("y1", "0%")
+            .attr("x2", "100%")
+            .attr("y2", "0%");
+        linearGradient.selectAll("stop")
+            .data(colorStops)
+            .enter()
+            .append("stop")
+            .attr("offset", d => d.offset)
+            .attr("stop-color", d=> d.color);
+        
+        this.svg.append("rect")
+          .attr("id", "heatmap-legend-block")
+          .attr("width", 200)
+          .attr("height", 15)
+          .attr("x", 0)
+          .attr("y", -15)
+          .style("fill", "url(#linear-gradient)");
+
+        this.svg.append("text")
+          .attr("x", -5)
+          .attr("y", 0)
+          .attr("text-anchor", "end")
+          .text(this.minExp);
+        
+        this.svg.append("text")
+          .attr("x", 205)
+          .attr("y", 0)
+          .attr("text-anchor", "start")
+          .text(this.maxExp);
+    
 
           // Building the heatmap
           this.svg.selectAll()
