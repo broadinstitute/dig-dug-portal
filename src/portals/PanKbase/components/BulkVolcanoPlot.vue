@@ -4,29 +4,6 @@
             :chartId="`vector_volcano_plot_${sectionId}`"
             :filename="`${plotId}_expression_regulation`"
         ></download-chart>
-        <div style="display: flex; gap: 5px" class="legends">
-            <div style="display: inline-block" class="legend">
-                <div style="display: flex; margin-top: 10px">
-                    <span
-                        class="group-legend-box"
-                        :style="`background-color:${red}`"
-                        >&nbsp;</span
-                    ><span class="group-legend-name">up-regulated genes</span>
-
-                    <span
-                        class="group-legend-box"
-                        :style="`background-color:${blue}`"
-                        >&nbsp;</span
-                    ><span class="group-legend-name">down-regulated genes</span>
-
-                    <span
-                        class="group-legend-box"
-                        style="background-color: #ff9900"
-                        >&nbsp;</span
-                    ><span class="group-legend-name">highlighted gene</span>
-                </div>
-            </div>
-        </div>
         <div
             :id="'vector_wrapper_' + sectionId"
             :class="'vector-wrapper-' + canvasId"
@@ -194,6 +171,41 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("id", "vector_volcano_plot_" + this.sectionId)
                 .attr("width", width + margin.left + margin.right)
                 .attr("height", height + margin.top + margin.bottom);
+
+
+            let legendHorizontalSpace = 175;
+            this.svg.append("rect")
+                .attr("x", 0)
+                .attr("y", 0)
+                .attr("width", 15)
+                .attr("height", 15)
+                .attr("fill", this.red);
+            this.svg.append("text")
+                .attr("x", 20)
+                .attr("y", 15)
+                .text("up-regulated genes");
+            this.svg.append("rect")
+                .attr("x", legendHorizontalSpace)
+                .attr("y", 0)
+                .attr("width", 15)
+                .attr("height", 15)
+                .attr("fill", this.blue);
+            this.svg.append("text")
+                .attr("x", legendHorizontalSpace + 20)
+                .attr("y", 15)
+                .text("down-regulated genes");
+            this.svg.append("rect")
+                .attr("x",  2 * legendHorizontalSpace)
+                .attr("y", 0)
+                .attr("width", 15)
+                .attr("height", 15)
+                .attr("fill", "#ff9900");
+            this.svg.append("text")
+                .attr("x", 2 * legendHorizontalSpace + 20)
+                .attr("y", 15)
+                .text("highlighted gene");
+
+
 
             this.yAxisField = this.renderConfig["y axis field"];
             this.xAxisField = this.renderConfig["x axis field"];

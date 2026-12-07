@@ -190,28 +190,6 @@ export default Vue.component("bulk-heatmap", {
                 }
             }
 
-        /*
-        
-            let sampleSpacing = 75;
-            let boxHeight = 15;
-            let verticalSpacing = 50;
-            if (!this.isNumeric){
-                for (let i = 0; i < this.sampleGroups.length; i++){
-                    let sample = this.sampleGroups[i];
-                    let sampleStart = (sampleSpacing * i);
-                    this.svg.append('rect')
-                        .attr('x', sampleStart)
-                        .attr('y', height + this.margin.top + verticalSpacing - boxHeight)
-                        .attr("height", boxHeight)
-                        .attr("width", boxHeight)
-                        .attr("fill", this.sampleColors[i]);
-                    this.svg.append("text")
-                        .attr("x", sampleStart + 20)
-                        .attr("y", height + this.margin.top + verticalSpacing)
-                        .text(sample);
-                }
-            }*/
-
           // Build color scale
           let scaleDomain, scaleRange;
           let colorStops = [];
