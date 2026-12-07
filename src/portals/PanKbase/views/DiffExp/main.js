@@ -262,7 +262,8 @@ new Vue({
         }
     },
     async mounted() {
-        this.init();
+        await this.init();
+        this.dataReady = true;
     },
     created() {},
     methods: {
@@ -288,7 +289,7 @@ new Vue({
             this.sampleMetadata = await this.getSampleIds(
                 this.$store.state.selectedDataset
             );
-            this.dataReady = true;
+            console.log("Sample metadata:", JSON.stringify(this.sampleMetadata));
         },
         async getBulkMetadata() {
             let metadataUrl = `${BIO_INDEX_HOST}/api/raw/file/single_cell_all_metadata/dataset_metadata.json.gz`;

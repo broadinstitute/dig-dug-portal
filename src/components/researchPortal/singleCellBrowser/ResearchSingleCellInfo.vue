@@ -126,7 +126,7 @@
                     </div>
                     <div class="metadata-item" v-if="data['totalSamples']">
                         <div style="font-weight: bold; min-width: 100px">
-                            Cells
+                            {{ !!numberOfSamples ? 'Samples' : 'Cells'}}
                         </div>
                         <div>
                             {{
@@ -256,12 +256,19 @@ export default Vue.component("research-single-cell-info", {
             required: false,
             default: "horizontal",
         },
+        numberOfSamples: {
+            type: Boolean,
+            required: false,
+            default: false
+        }
     },
     data() {
         return {};
     },
     watch: {},
-    mounted() {},
+    mounted() {
+        console.log("Number of samples", this.numberOfSamples);
+    },
     computed: {},
     methods: {},
 });

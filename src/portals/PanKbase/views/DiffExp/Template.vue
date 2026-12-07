@@ -17,6 +17,7 @@
                         <div class="flex-gap flex-column" id="center-content">
                         <research-single-cell-info v-if="!!$store.state.selectedDataset"
                                 :data="$parent.bulkMetadataEntry"
+                                :numberOfSamples="true"
                             />
                             <div v-if="$parent.dataReady" id="menu" class="flex-gap">
                                 <!--left tab group-->
