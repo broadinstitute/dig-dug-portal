@@ -250,14 +250,14 @@ export default Vue.component("bulk-volcano-plot", {
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + 50)
-                .attr("y", adjHeight + margin.bottom)
+                .attr("y", adjHeight + (margin.bottom/2))
                 .text(`← down-regulated in ${this.upregulatedIn}`);
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width)
-                .attr("y", adjHeight + margin.bottom)
+                .attr("y", adjHeight + (margin.bottom/2))
                 .attr("text-anchor", "end")
                 .text(`up-regulated in ${this.upregulatedIn} →`);
 
