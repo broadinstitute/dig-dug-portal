@@ -70,6 +70,22 @@ export default Vue.component("bulk-volcano-plot", {
             }
             return this.renderData;
         },
+        upMin(){
+            if (!!this.renderConfig["x condition"]) {
+                if (!!this.renderConfig["x condition"]["greater than"]){
+                    return this.renderConfig["x condition"]["greater than"];                    
+                }
+            }
+            return null;
+        },
+        downMax(){
+            if (!!this.renderConfig["x condition"]) {
+                if (!!this.renderConfig["x condition"]["lower than"]){
+                    return this.renderConfig["x condition"]["lower than"];                    
+                }
+            }
+            return null;
+        }
     },
     watch: {
         plotData(newData, oldData) {
@@ -338,38 +354,38 @@ export default Vue.component("bulk-volcano-plot", {
                 .style("font-size", this.fontSize);
 
             if (!!renderConfig["x condition"]) {
-                if (!!renderConfig["x condition"]["greater than"]) {
+                if (this.upMin !== null) {
                     this.svg
                         .select("#axisGroup")
                         .append("line")
                         .attr("style", "stroke-dasharray: 3,3")
                         .attr(
                             "x1",
-                            this.x(renderConfig["x condition"]["greater than"])
+                            this.x(this.upMin)
                         )
                         .attr("y1", margin.top)
                         .attr(
                             "x2",
-                            this.x(renderConfig["x condition"]["greater than"])
+                            this.x(this.upMin)
                         )
                         .attr("y2", margin.top + adjHeight)
                         .attr("stroke", "#cccccc")
                         .style("stroke-width", 1);
                 }
 
-                if (!!renderConfig["x condition"]["lower than"]) {
+                if (this.downMax !== null) {
                     this.svg
                         .select("#axisGroup")
                         .append("line")
                         .attr("style", "stroke-dasharray: 3,3")
                         .attr(
                             "x1",
-                            this.x(renderConfig["x condition"]["lower than"])
+                            this.x(this.downMax)
                         )
                         .attr("y1", margin.top)
                         .attr(
                             "x2",
-                            this.x(renderConfig["x condition"]["lower than"])
+                            this.x(this.downMax)
                         )
                         .attr("y2", margin.top + adjHeight)
                         .attr("stroke", "#cccccc")
