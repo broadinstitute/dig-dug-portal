@@ -30,14 +30,10 @@
         </section>
 
         <div class="mcp-inner" :style="{ padding: m ? '0 20px' : '0 40px' }">
-          <section id="setup" class="mcp-sec">
-            <div>
-              <h2 class="mcp-h2">How to connect</h2>
-              <div class="mcp-muted">Pick your assistant to open its official MCP setup guide in a new tab. Use the server URL above.</div>
-            </div>
-            <div class="mcp-tabs" aria-label="Assistant setup guides">
-              <a v-for="t in tabs" :key="t.id" :href="t.url" target="_blank" rel="noopener noreferrer" class="mcp-tab" :aria-label="t.name + ' MCP setup guide (opens in a new tab)'">{{ t.name }}<span aria-hidden="true" style="font-size:12px">↗</span></a>
-            </div>
+          <section id="connect" class="mcp-sec">
+            <h2 class="mcp-h2">How to connect</h2>
+            <p class="mcp-lead mcp-lead-sm">Add the server URL above to your AI assistant. Step-by-step setup guides for Claude, ChatGPT and other assistants.</p>
+            <a class="mcp-btn" href="https://data.pankbase.org/help/general-help/connect-ai-assistant/" target="_blank" rel="noopener noreferrer">Open the setup guide ↗</a>
           </section>
         </div>
 
@@ -48,7 +44,7 @@
               <li class="mcp-flow-card">
                 <span class="mcp-step-tag">01 · YOU</span>
                 <span class="mcp-flow-title">You ask a question</span>
-                <span class="mcp-flow-sub">“How many T1D donors…?”</span>
+                <span class="mcp-flow-sub">“Which beta-cell differential expression results are available?”</span>
               </li>
               <li class="mcp-beam-cell" aria-hidden="true"><div class="mcp-beam" :class="m ? 'v' : 'h'"></div></li>
               <li class="mcp-flow-card green">
@@ -69,30 +65,16 @@
       <div class="mcp-main">
         <div class="mcp-inner mcp-stack" :style="{ padding: m ? '0 20px 48px' : '0 40px 64px', gap: '50px' }">
           <section class="mcp-sec">
-            <div>
-              <h2 class="mcp-h2">What you can ask</h2>
-              <div class="mcp-muted">Example questions to try once you are connected.</div>
-            </div>
-            <div class="mcp-grid" :style="{ gridTemplateColumns: caseCols, gap: '16px' }">
-              <article v-for="c in cases" :key="c.title" class="mcp-case">
-                <h3 class="mcp-h3">{{ c.title }}</h3>
-                <blockquote class="mcp-quote">“{{ c.q }}”</blockquote>
-                <div class="mcp-small"><strong>What you get:</strong> {{ c.get }}</div>
-                <button class="mcp-copy" :aria-label="'Copy question: ' + c.title" @click="doCopy('q' + c.title, c.q)">{{ copied === 'q' + c.title ? 'Copied' : 'Copy question' }}</button>
-              </article>
-            </div>
-          </section>
-
-          <section class="mcp-sec">
             <h2 class="mcp-h2">What the server can do</h2>
             <div class="mcp-grid" :style="{ gridTemplateColumns: caseCols, gap: '12px' }">
-              <div v-for="c in caps" :key="c.t" class="mcp-cap">
+              <div v-for="c in caps" :key="c.t" class="mcp-cap" :class="{ off: !c.on }">
                 <span class="mcp-cap-ic">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#219197" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="c.d"></path></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="c.on ? '#219197' : '#6b7c77'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="c.d"></path></svg>
                 </span>
                 <span>
                   <span class="mcp-cap-t">{{ c.t }}</span>
                   <span class="mcp-cap-l">{{ c.l }}</span>
+                  <span v-if="!c.on" class="mcp-off-tag">Unavailable for now</span>
                 </span>
               </div>
             </div>
@@ -134,31 +116,13 @@
 
 <script>
 const URL = "https://mcp.data.pankbase.org/mcp";
-const DOCS = [
-  { id: "claude", name: "Claude", m: "C", url: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" },
-  { id: "code", name: "Claude Code", m: ">_", url: "https://code.claude.com/docs/en/mcp" },
-  { id: "science", name: "Claude Science", m: "CS", url: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" },
-  { id: "chatgpt", name: "ChatGPT", m: "GP", url: "https://developers.openai.com/api/docs/guides/custom-mcp-server" },
-  { id: "gemini", name: "Gemini", m: "G", url: "https://geminicli.com/docs/tools/mcp-server/" },
-  { id: "anti", name: "Google Antigravity", m: "A", url: "https://antigravity.google/docs/mcp" },
-  { id: "vscode", name: "VS Code (Copilot)", m: "VS", url: "https://code.visualstudio.com/docs/agent-customization/mcp-servers" },
-  { id: "other", name: "Other clients", m: "{}", url: "https://modelcontextprotocol.io/docs/getting-started/intro" },
-];
-const Q = [
-  ["Cohort overview", "Summarize T1D donors by age group and autoantibody status.", "counts and distributions"],
-  ["Find donors", "Which pediatric T1D donors still have detectable C-peptide?", "donor accessions with values"],
-  ["Islet quality", "Find islet samples with purity above 80% and perifusion data.", "biosample list with QC fields"],
-  ["Find assays", "What snATAC-seq data exists for T2D donors?", "measurement sets and linked analyses"],
-  ["Get files", "Give me download links for the islet scRNA-seq reference map.", "file manifest with URLs"],
-  ["Differential expression", "Which beta-cell DE results relate to glucagon secretion?", "analysis sets with traits"],
-];
 const CAPS = [
-  ["Donors & cohorts", "Counts, distributions and donor accessions.", "M16 11a4 4 0 1 0-8 0m-4 9a8 8 0 0 1 16 0"],
-  ["Biosamples & islet QC", "Biosample lists with QC fields.", "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"],
-  ["Assays (measurement sets)", "Measurement sets and their linked analyses.", "M4 20V10m5 10V4m5 16v-7m5 7V8"],
-  ["Processed data & files", "Analysis sets with download links.", "M6 3h8l4 4v14H6zM14 3v4h4"],
-  ["Reference genomes & annotations", "Reference files used across the library.", "M4 6c4-3 12 3 16 0M4 12c4-3 12 3 16 0M4 18c4-3 12 3 16 0"],
-  ["Pipelines (workflows)", "The workflows behind processed results.", "M5 5h4v4H5zM15 15h4v4h-4zM9 7h4a2 2 0 0 1 2 2v6"],
+  ["Assays (measurement sets)", "Assay records across data types, with donor and sample counts.", "M4 20V10m5 10V4m5 16v-7m5 7V8", true],
+  ["Processed data & files (analysis sets)", "Processed results from PanKbase analyses, with download links.", "M6 3h8l4 4v14H6zM14 3v4h4", true],
+  ["Genetics & annotations (curated sets)", "Curated genetics datasets and reference annotations, with downloadable files.", "M4 6c4-3 12 3 16 0M4 12c4-3 12 3 16 0M4 18c4-3 12 3 16 0", true],
+  ["Pipelines (workflows)", "The workflows behind processed results.", "M5 5h4v4H5zM15 15h4v4h-4zM9 7h4a2 2 0 0 1 2 2v6", true],
+  ["Donors & cohorts", "Counts, distributions and donor accessions.", "M16 11a4 4 0 1 0-8 0m-4 9a8 8 0 0 1 16 0", false],
+  ["Biosamples & islet QC", "Biosample lists with QC fields.", "M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3", false],
 ];
 
 export default {
@@ -168,10 +132,8 @@ export default {
       w: typeof window !== "undefined" ? window.innerWidth : 1280,
       copied: "",
       url: URL,
-      badges: ["Free · no sign-in", "Read-only", "Rate-limited"],
-      tabs: DOCS,
-      cases: Q.map(([title, q, get]) => ({ title, q, get })),
-      caps: CAPS.map(([t, l, d]) => ({ t, l, d })),
+      badges: ["Read-only", "Rate-limited"],
+      caps: CAPS.map(([t, l, d, on]) => ({ t, l, d, on })),
     };
   },
   computed: {
@@ -180,13 +142,6 @@ export default {
     heroPad() { return this.m ? "0 20px" : "0 40px"; },
     caseCols() { return this.m ? "1fr" : this.t ? "repeat(2,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))"; },
     goodCols() { return this.t ? "1fr" : "repeat(3,minmax(0,1fr))"; },
-    chips() {
-      return DOCS.filter((x) => x.m !== "{}").map((x) => ({
-        url: x.url,
-        m: x.m,
-        name: x.name === "Google Antigravity" ? "Antigravity" : x.name === "VS Code (Copilot)" ? "VS Code" : x.name,
-      }));
-    },
   },
   mounted() { window.addEventListener("resize", this.onResize); },
   beforeDestroy() { window.removeEventListener("resize", this.onResize); clearTimeout(this.tm); },
@@ -268,6 +223,15 @@ export default {
 .mcp-cap-ic { flex: none; width: 38px; height: 38px; border-radius: 3.5px; border: 1px solid #219197; background: #e8f4f4; display: flex; align-items: center; justify-content: center; }
 .mcp-cap-t { display: block; font-weight: 600; font-size: 16px; color: #173d39; }
 .mcp-cap-l { display: block; font-size: 14px; }
+.mcp-cap.off { background: #f3f5f5; border-color: #e3e9e8; }
+.mcp-cap.off:hover { border-color: #e3e9e8; box-shadow: none; }
+.mcp-cap.off .mcp-cap-ic { background: #eceff0; border-color: #c3cfcc; }
+.mcp-cap.off .mcp-cap-t, .mcp-cap.off .mcp-cap-l { color: #4d5f5a; }
+.mcp-off-tag { display: inline-block; margin-top: 8px; font: 600 11px 'Open Sans', sans-serif; color: #3f504b; background: #e1e7e6; border-radius: 3.5px; padding: 2px 8px; }
+.mcp-lead-sm { font-size: 16px; }
+.mcp a.mcp-btn, .mcp a.mcp-btn:visited { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 26px; border-radius: 3.5px; border: 1px solid #1a7479; background: #1a7479; color: #fff !important; font: 600 14px 'Open Sans', sans-serif; transition: all .2s; }
+.mcp a.mcp-btn:hover { background: #145f63; border-color: #145f63; color: #fff !important; text-decoration: none; }
+.mcp a.mcp-btn:focus-visible { outline: 3px solid #219197; outline-offset: 2px; }
 .mcp-good { background: #fbfbfb; border: 1px solid #d9e2e0; border-left: 4px solid #219197; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
 .mcp-good p { margin: 0; font-size: 14px; flex: 1; }
 .mcp-good a { font-size: 14px; font-weight: 600; }
