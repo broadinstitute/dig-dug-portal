@@ -2,30 +2,9 @@
   <div>
     <download-chart
         :chartId="`${plotId}_svg`"
-        :filename="`${plotId}_differential_expression`"
+        :filename="`${$store.state.selectedDataset}_differential_expression`"
         >
     </download-chart>
-    <div style="display:flex; gap:5px" class="legends">
-        <div style="display:inline-block; width:65%;" class="legend">
-            <strong>RUV-normalized counts</strong>
-            <div style="display:flex; margin-top:10px" class="marks">
-              <span>{{ this.minExp }}</span>
-              <div class="gradient" :style="`background: linear-gradient(to right, ${colorScaleArray});`"></div>
-              <span>{{ this.maxExp }}</span>
-            </div>
-        </div>
-        <div style="display:inline-block; width:35%;" class="legend" v-if="sampleGroups.length > 0 && !isNumeric">
-            <strong>Sample groups</strong>
-            <div style="display:flex; margin-top:10px">
-              <template v-for="(sample, sIndex) in sampleGroups" >
-                <span class="group-legend-box" :style="`background-color:${sampleColors[sIndex]}`">
-                    &nbsp;
-                </span>
-                <span class="group-legend-name">{{ sample }}</span>
-              </template>
-            </div>
-        </div>
-    </div>
     <div :id="plotId">
     </div>
   </div>
@@ -70,6 +49,7 @@ export default Vue.component("bulk-heatmap", {
           sampleColors: [
                 "rgb(092 174 000)",
                 "rgb(116 040 129)"], // Green and purple sample labels for colorblind accessibility
+          captionText: "Heatmap showing the expression of the top differentially expressed genes. Each row is a gene, each column is a sample. Color shows RUV-corrected expression, from low (blue) to high (red)."
         };
     },
     computed: {
@@ -111,6 +91,22 @@ export default Vue.component("bulk-heatmap", {
                 }
             }
             return true;
+        },
+        caption(){
+            let textLines = [];
+            let words = this.captionText.split(" ");
+            let currentLine = "";
+            let maxLineLength = 85;
+            words.forEach(word => {
+                if (currentLine.length + word.length <= maxLineLength){
+                    currentLine = `${currentLine}${word} `;
+                } else {
+                    textLines.push(currentLine);
+                    currentLine = `${word} `;
+                }
+            });
+            textLines.push(currentLine);
+            return {bold: "Figure A. ", text: textLines};
         }
     },
     methods: {
@@ -131,18 +127,23 @@ export default Vue.component("bulk-heatmap", {
               .selectAll("text")
               .remove();
           let width = this.chartWidth - this.margin.left - this.margin.right - this.margin.middleSpacing;
-          let height = this.plotHeight;// - this.margin.top - this.margin.bottom;
+          let height = this.plotHeight;
+          let vertPadding = 20;
+          let adjHeight = height + vertPadding;
+
+          this.margin.top = this.margin.top < 20 ? 20 : this.margin.top;
+
           this.svg = d3.select(plotId)
               .append("svg")
                   .attr("width", width + this.margin.left + this.margin.right)
                   .attr("height", height + this.margin.top + this.margin.bottom)
                   .attr("id", `${this.plotId}_svg`)
               .append("g")
-                  .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);
+                  .attr("transform",  `translate(${this.margin.left},${this.margin.top})`);                
+
 
           let genesRows = this.plotData.map(d => d.gene);
           let collatedData = this.collateData(this.plotData, this.samplesColumns)
-          let sampleColors = this.sampleColors;
 
           // Build X scales and axis:
           let x = d3.scaleBand()
@@ -153,7 +154,7 @@ export default Vue.component("bulk-heatmap", {
             let labelingInterval = Math.round(this.sortedSamples.length / 5);
             let labelingIndex = 0;
           this.svg.append("g")
-              .attr("transform", "translate(0," + height + ")")
+              .attr("transform", `translate(0,${adjHeight})`)
               .call(d3.axisBottom(x)) //Need to rotate axis labels!!
               .selectAll("text")
                       .style("text-anchor", "middle")
@@ -171,7 +172,7 @@ export default Vue.component("bulk-heatmap", {
           // Build Y scales and axis:
           let selectedGene = this.selectedGene
           var y = d3.scaleBand()
-              .range([ height, 0 ])
+              .range([ adjHeight, 0 + vertPadding ])
               .domain(genesRows)
               .padding(0.01);
           this.svg.append("g")
@@ -184,6 +185,7 @@ export default Vue.component("bulk-heatmap", {
             
             // There may be > 2 conditions in some datasets;
             // using a loop to account for any number
+            let textTopMargin = 10;
             for (let i = 0; i < this.sampleGroups.length; i++){
                 let startSample = this.sortedSamples.find(
                     s => this.diseaseMap[s].groupIndex === i);
@@ -192,25 +194,76 @@ export default Vue.component("bulk-heatmap", {
                 let endPoint = endSample === undefined ? width : x(endSample);
                 this.svg.append('rect')
                     .attr('x', x(startSample))
-                    .attr('y', height + 1)
+                    .attr('y', adjHeight + 1)
                     .attr("height", 15)
                     .attr("width", endPoint - x(startSample))
                     .attr("fill", this.sampleColors[i]);
+                if (!this.isNumeric){
+                    let sampleLabel = this.diseaseMap[startSample].group;
+                    this.svg.append("text")
+                        .attr("x", x(startSample))
+                        .attr("y", adjHeight + this.margin.top + textTopMargin)
+                        .text(sampleLabel);
+                }
             }
 
           // Build color scale
           let scaleDomain, scaleRange;
+          let colorStops = [];
 
           if (this.minExp < 0 && this.maxExp > 0){
+            let zeroPoint = (0 - this.minExp) / (this.maxExp - this.minExp) * 100;
             scaleDomain = [this.minExp, 0, this.maxExp];
             scaleRange = [this.colorNegative, this.colorWeak, this.colorStrong];
+            colorStops.push({offset: "0%", color: this.colorNegative});
+            colorStops.push({offset: `${zeroPoint}%`, color: this.colorWeak});
           } else {
             scaleDomain = [this.minExp, this.maxExp];
             scaleRange = [this.colorWeak, this.colorStrong];
+            colorStops.push({offset: "0%", color: this.colorWeak});
           }
+          colorStops.push ({offset: "100%", color: this.colorStrong});
+
           let colorScale = d3.scaleLinear(scaleDomain, scaleRange);
           let step = 0.01 * (this.maxExp - this.minExp);
           this.colorScaleArray = d3.range(this.minExp, this.maxExp, step).map(t => colorScale(t)).join(', ');
+
+        // Gradient legend
+        let defs = this.svg.append("defs");
+        let linearGradient = defs.append("linearGradient")
+            .attr("id", "linear-gradient");
+        linearGradient
+            .attr("x1", "0%")
+            .attr("y1", "0%")
+            .attr("x2", "100%")
+            .attr("y2", "0%");
+        linearGradient.selectAll("stop")
+            .data(colorStops)
+            .enter()
+            .append("stop")
+            .attr("offset", d => d.offset)
+            .attr("stop-color", d=> d.color);
+        
+        this.svg.append("rect")
+          .attr("id", "heatmap-legend-block")
+          .attr("width", 200)
+          .attr("height", 15)
+          .attr("x", 0)
+          .attr("y", -15)
+          .style("fill", "url(#linear-gradient)");
+
+        this.svg.append("text")
+          .attr("x", -5)
+          .attr("y", 0)
+          .attr("text-anchor", "end")
+          .text(this.minExp);
+        
+        this.svg.append("text")
+          .attr("x", 205)
+          .attr("y", 0)
+          .attr("text-anchor", "start")
+          .text(this.maxExp);
+    
 
           // Building the heatmap
           this.svg.selectAll()
@@ -236,17 +289,38 @@ export default Vue.component("bulk-heatmap", {
 			this.svg.select("#axisLabelsGroup")
 				.append("text")
 				.attr("x", ((width / 2)))
-				.attr("y", (height + 50))
+				.attr("y", (adjHeight + 50))
 				.text(this.compField.startsWith("disease") ? "Sample group" : this.compField);
 
             this.svg.select("#axisLabelsGroup")
 				.append("text")
 				.attr("transform", 
 					`translate(${- 2.5 * this.margin.legendSpacing
-                        },${height/2})rotate(-90)`)
+                        },${(adjHeight)/2})rotate(-90)`)
 				.attr("x", 0)
 				.attr("y", 0)
 				.text("Gene");
+
+            this.svg.select("#axisLabelsGroup")
+                .append("text")
+                .attr("x", -2)
+                .attr("y", adjHeight + 100)
+                .attr("font-weight", "bold")
+                .attr("text-anchor", "end")
+                .attr("font-size", "smaller")
+                .text(this.caption.bold);
+
+            let captionLineSpace = 15;
+            for (let i = 0; i < this.caption.text.length; i++){
+                this.svg
+                    .select("#axisLabelsGroup")
+                    .append("text")
+                    .attr("x", 0)
+                    .attr("y", adjHeight + 100 + i * captionLineSpace)
+                    .attr("text-anchor", "start")
+                    .attr("font-size", "smaller")
+                    .text(this.caption.text[i]);
+            }
 
         this.loading = false;
       },

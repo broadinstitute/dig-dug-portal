@@ -17,6 +17,7 @@
                         <div class="flex-gap flex-column" id="center-content">
                         <research-single-cell-info v-if="!!$store.state.selectedDataset"
                                 :data="$parent.bulkMetadataEntry"
+                                :numberOfSamples="true"
                             />
                             <div v-if="$parent.dataReady" id="menu" class="flex-gap">
                                 <!--left tab group-->
@@ -44,7 +45,7 @@
                                 <div class="tabs-group">
                                     <div class="tabs-wrapper">
                                         <div class="tab">
-                                            Select a comparison
+                                            Select a test
                                         </div>
                                     </div>
                                     <div class="tabs-section-wrapper">
@@ -304,4 +305,9 @@
 .analysis-set a {
     color: inherit !important;
 }
+</style>
+<style>
+    .download-chart {
+        margin-bottom: 0px !important;
+    }
 </style>

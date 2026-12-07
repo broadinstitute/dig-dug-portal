@@ -85,9 +85,9 @@ new Vue({
             ],
             margin: {
                 top: 20,
-                bottom: 100,
+                bottom: 175,
                 left: 100,
-                right: 0,
+                right: 10,
                 bump: 0,
                 middleSpacing: 0,
                 legendSpacing: 35,
@@ -178,6 +178,7 @@ new Vue({
                     ),
                 },
                 "dot label score": 2,
+                "pValue": this.volcanoYCondition
                 //number of conditions that the value of each dot to meet to have labeled
             };
             return config;
@@ -232,7 +233,6 @@ new Vue({
         },
         annotatedDatasets(){
             let prefix = this.findCommonPrefix(this.datasets);
-            console.log(prefix);
             let cellTypes = this.datasets.map(d => {
                 let entry = {
                     dataset: d,
@@ -262,7 +262,8 @@ new Vue({
         }
     },
     async mounted() {
-        this.init();
+        await this.init();
+        this.dataReady = true;
     },
     created() {},
     methods: {
@@ -288,7 +289,6 @@ new Vue({
             this.sampleMetadata = await this.getSampleIds(
                 this.$store.state.selectedDataset
             );
-            this.dataReady = true;
         },
         async getBulkMetadata() {
             let metadataUrl = `${BIO_INDEX_HOST}/api/raw/file/single_cell_all_metadata/dataset_metadata.json.gz`;

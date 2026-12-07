@@ -2,32 +2,8 @@
     <div>
         <download-chart
             :chartId="`vector_volcano_plot_${sectionId}`"
-            :filename="`${plotId}_expression_regulation`"
+            :filename="`${$store.state.selectedDataset}_expression_regulation`"
         ></download-chart>
-        <div style="display: flex; gap: 5px" class="legends">
-            <div style="display: inline-block" class="legend">
-                <strong>Regulation of gene expression</strong>
-                <div style="display: flex; margin-top: 10px">
-                    <span
-                        class="group-legend-box"
-                        :style="`background-color:${red}`"
-                        >&nbsp;</span
-                    ><span class="group-legend-name">up-regulated genes</span>
-
-                    <span
-                        class="group-legend-box"
-                        :style="`background-color:${blue}`"
-                        >&nbsp;</span
-                    ><span class="group-legend-name">down-regulated genes</span>
-
-                    <span
-                        class="group-legend-box"
-                        style="background-color: #ff9900"
-                        >&nbsp;</span
-                    ><span class="group-legend-name">highlighted gene</span>
-                </div>
-            </div>
-        </div>
         <div
             :id="'vector_wrapper_' + sectionId"
             :class="'vector-wrapper-' + canvasId"
@@ -68,6 +44,7 @@ export default Vue.component("bulk-volcano-plot", {
             y: null,
             yAxisField: null,
             xAxisField: null,
+            legendLineSpacing: 20,
             red: "rgb(191 044 035)", // colorblind safe red
             blue: "rgb(047 103 177)", // colorblind safe blue
         };
@@ -94,6 +71,51 @@ export default Vue.component("bulk-volcano-plot", {
             }
             return this.renderData;
         },
+        upMin(){
+            if (!!this.renderConfig["x condition"]) {
+                if (!!this.renderConfig["x condition"]["greater than"]){
+                    return this.renderConfig["x condition"]["greater than"];                    
+                }
+            }
+            return null;
+        },
+        downMax(){
+            if (!!this.renderConfig["x condition"]) {
+                if (!!this.renderConfig["x condition"]["lower than"]){
+                    return this.renderConfig["x condition"]["lower than"];                    
+                }
+            }
+            return null;
+        },
+        pThresholdMin(){
+            if (!!this.renderConfig["y condition"]) {
+                if (!!this.renderConfig["y condition"]["greater than"]){
+                    return this.renderConfig["y condition"]["greater than"];
+                }
+            }
+            return null;
+        },
+        caption(){
+            let text = `Volcano plot showing differential expression results. `
+            text += `Upregulated genes are shown in red, downregulated genes in blue, and non-significant genes in grey `
+            text += `(FDR ≥ ${this.renderConfig.pValue}). `
+            text += `The horizontal dashed line marks P adj = ${this.pValueFormatter(this.pThresholdMin)}, `
+            text += `and the vertical dashed lines mark |log2FC| = ${this.upMin}.`
+            let textLines = [];
+            let words = text.split(" ");
+            let currentLine = "";
+            let maxLineLength = 85;
+            words.forEach(word => {
+                if (currentLine.length + word.length <= maxLineLength){
+                    currentLine = `${currentLine}${word} `;
+                } else {
+                    textLines.push(currentLine);
+                    currentLine = `${word} `;
+                }
+            });
+            textLines.push(currentLine);
+            return {bold: "Figure B. ", text: textLines};
+        }
     },
     watch: {
         plotData(newData, oldData) {
@@ -115,6 +137,7 @@ export default Vue.component("bulk-volcano-plot", {
     },
     methods: {
         tpmFormatter: Formatters.tpmFormatter,
+        pValueFormatter: Formatters.pValueFormatter,
         renderPlot() {
             let wrapperClass = `.vector-wrapper-${this.canvasId}`;
             let wrapperId = `vector_wrapper_${this.sectionId}`;
@@ -177,6 +200,7 @@ export default Vue.component("bulk-volcano-plot", {
                 margin.right -
                 margin.middleSpacing;
             let height = this.renderConfig["height"];
+            let adjHeight = this.renderConfig["height"] + (2 * this.legendLineSpacing);
 
             this.tooltip = d3
                 .select(wrapperClass)
@@ -195,6 +219,29 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("id", "vector_volcano_plot_" + this.sectionId)
                 .attr("width", width + margin.left + margin.right)
                 .attr("height", height + margin.top + margin.bottom);
+
+            this.svg.append("rect")
+                .attr("x", 0)
+                .attr("y", 0)
+                .attr("width", 15)
+                .attr("height", 15)
+                .attr("fill", this.red);
+            this.svg.append("text")
+                .attr("x", this.legendLineSpacing)
+                .attr("y", 15)
+                .text("up-regulated genes");
+            this.svg.append("rect")
+                .attr("x", 0)
+                .attr("y", this.legendLineSpacing)
+                .attr("width", 15)
+                .attr("height", 15)
+                .attr("fill", this.blue);
+            this.svg.append("text")
+                .attr("x", this.legendLineSpacing)
+                .attr("y", this.legendLineSpacing + 15)
+                .text("down-regulated genes");
+
+
 
             this.yAxisField = this.renderConfig["y axis field"];
             this.xAxisField = this.renderConfig["x axis field"];
@@ -232,21 +279,42 @@ export default Vue.component("bulk-volcano-plot", {
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width / 2)
-                .attr("y", height + margin.bottom - margin.legendSpacing)
+                .attr("y", adjHeight + 50)
                 .text(this.renderConfig["x axis label"]);
+
+            this.svg.select("#axisLabelsGroup")
+                .append("text")
+                .attr("x", margin.left - 27)
+                .attr("y", adjHeight + 100)
+                .attr("font-weight", "bold")
+                .attr("text-anchor", "end")
+                .attr("font-size", "smaller")
+                .text(this.caption.bold);
+
+            let captionLineSpace = 15;
+            for (let i = 0; i < this.caption.text.length; i++){
+                this.svg
+                    .select("#axisLabelsGroup")
+                    .append("text")
+                    .attr("x", margin.left - 25)
+                    .attr("y", adjHeight + 100 + i * captionLineSpace)
+                    .attr("text-anchor", "start")
+                    .attr("font-size", "smaller")
+                    .text(this.caption.text[i]);
+            }
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + 50)
-                .attr("y", height + margin.bottom)
+                .attr("y", adjHeight + 65)
                 .text(`← down-regulated in ${this.upregulatedIn}`);
 
             this.svg
                 .select("#axisLabelsGroup")
                 .append("text")
                 .attr("x", margin.left + width)
-                .attr("y", height + margin.bottom)
+                .attr("y", adjHeight + 65)
                 .attr("text-anchor", "end")
                 .text(`up-regulated in ${this.upregulatedIn} →`);
 
@@ -258,7 +326,7 @@ export default Vue.component("bulk-volcano-plot", {
                         "translate(" +
                         (margin.bump + margin.legendSpacing) +
                         "," +
-                        (margin.top + height / 2) +
+                        (margin.top + adjHeight / 2) +
                         ")rotate(-90)"
                     );
                 })
@@ -287,7 +355,7 @@ export default Vue.component("bulk-volcano-plot", {
             this.y = d3
                 .scaleLinear()
                 .domain([yMinVal - yMaxVal * 0.05, yMaxVal + yMaxVal * 0.05])
-                .range([height + margin.top, margin.top]);
+                .range([adjHeight + margin.top, margin.top + (2 * this.legendLineSpacing)]);
 
             this.svg
                 .attr("transform", "translate(0,0)")
@@ -318,7 +386,7 @@ export default Vue.component("bulk-volcano-plot", {
                         "translate(" +
                         "0" +
                         "," +
-                        (height + margin.top + margin.bump) +
+                        (adjHeight + margin.top + margin.bump) +
                         ")"
                     );
                 })
@@ -326,85 +394,62 @@ export default Vue.component("bulk-volcano-plot", {
                 .selectAll("text")
                 .style("font-size", this.fontSize);
 
-            if (!!renderConfig["x condition"]) {
-                if (!!renderConfig["x condition"]["greater than"]) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr(
-                            "x1",
-                            this.x(renderConfig["x condition"]["greater than"])
-                        )
-                        .attr("y1", margin.top)
-                        .attr(
-                            "x2",
-                            this.x(renderConfig["x condition"]["greater than"])
-                        )
-                        .attr("y2", margin.top + height)
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
-
-                if (!!renderConfig["x condition"]["lower than"]) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr(
-                            "x1",
-                            this.x(renderConfig["x condition"]["lower than"])
-                        )
-                        .attr("y1", margin.top)
-                        .attr(
-                            "x2",
-                            this.x(renderConfig["x condition"]["lower than"])
-                        )
-                        .attr("y2", margin.top + height)
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
+            if (this.upMin !== null) {
+                this.svg
+                    .select("#axisGroup")
+                    .append("line")
+                    .attr("style", "stroke-dasharray: 3,3")
+                    .attr(
+                        "x1",
+                        this.x(this.upMin)
+                    )
+                    .attr("y1", margin.top)
+                    .attr(
+                        "x2",
+                        this.x(this.upMin)
+                    )
+                    .attr("y2", margin.top + adjHeight)
+                    .attr("stroke", "#cccccc")
+                    .style("stroke-width", 1);
             }
 
-            if (!!renderConfig["y condition"]) {
-                if (!!renderConfig["y condition"]["greater than"]) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr("x1", margin.left)
-                        .attr(
-                            "y1",
-                            this.y(renderConfig["y condition"]["greater than"])
-                        )
-                        .attr("x2", margin.left + width)
-                        .attr(
-                            "y2",
-                            this.y(renderConfig["y condition"]["greater than"])
-                        )
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
-
-                if (!!renderConfig["y condition"]["lower than"]) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr("x1", margin.left)
-                        .attr(
-                            "y1",
-                            this.y(renderConfig["y condition"]["lower than"])
-                        )
-                        .attr("x2", margin.left + width)
-                        .attr(
-                            "y2",
-                            this.y(renderConfig["y condition"]["lower than"])
-                        )
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
+            if (this.downMax !== null) {
+                this.svg
+                    .select("#axisGroup")
+                    .append("line")
+                    .attr("style", "stroke-dasharray: 3,3")
+                    .attr(
+                        "x1",
+                        this.x(this.downMax)
+                    )
+                    .attr("y1", margin.top)
+                    .attr(
+                        "x2",
+                        this.x(this.downMax)
+                    )
+                    .attr("y2", margin.top + adjHeight)
+                    .attr("stroke", "#cccccc")
+                    .style("stroke-width", 1);
             }
+
+            if (this.pThresholdMin !== null) {
+                this.svg
+                    .select("#axisGroup")
+                    .append("line")
+                    .attr("style", "stroke-dasharray: 3,3")
+                    .attr("x1", margin.left)
+                    .attr(
+                        "y1",
+                        this.y(this.pThresholdMin)
+                    )
+                    .attr("x2", margin.left + width)
+                    .attr(
+                        "y2",
+                        this.y(this.pThresholdMin)
+                    )
+                    .attr("stroke", "#cccccc")
+                    .style("stroke-width", 1);
+                }
 
             // render circle or triangle
             sumstat.map((d) => {
@@ -535,6 +580,10 @@ export default Vue.component("bulk-volcano-plot", {
                 .select("#axisGroup")
                 .selectAll(".highlightCircle")
                 .remove();
+            this.svg.select("#highlightedGeneBox")
+                
+                .remove();
+
             let dataItem = this.plotData.find((d) => d.gene === gene);
             if (dataItem === undefined) {
                 return;
@@ -556,6 +605,24 @@ export default Vue.component("bulk-volcano-plot", {
                 .on("mouseover", (g) => this.hoverDot(g))
                 .on("mouseleave", (g) => mouseTooltip.hide())
                 .on("click", (g) => this.clickDot(g));
+
+            this.svg.append("g")
+                .attr("transform", "translate(0,0)")
+                .attr("id", "highlightedGeneBox")
+            this.svg.select("#highlightedGeneBox")
+                .append("rect")
+                .attr("x",  (this.chartWidth / 2))
+                .attr("y", 0)
+                .attr("id", "volcano-highlighted-gene-box")
+                .attr("width", 15)
+                .attr("height", 15)
+                .attr("fill", "#ff9900");
+            this.svg.select("#highlightedGeneBox")
+                .append("text")
+                .attr("id", "volcano-highlighted-gene-text")
+                .attr("x", (this.chartWidth / 2) + 20)
+                .attr("y", 15)
+                .text(`highlighted gene (${gene})`);
         },
         dataToClass(value) {
             let valX = `valX_${value.x}`.replaceAll(".", "dot");
