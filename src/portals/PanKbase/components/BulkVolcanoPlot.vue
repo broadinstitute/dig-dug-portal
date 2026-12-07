@@ -85,7 +85,15 @@ export default Vue.component("bulk-volcano-plot", {
                 }
             }
             return null;
-        }
+        },
+        pThresholdMin(){
+            if (!!this.renderConfig["y condition"]) {
+                if (!!this.renderConfig["y condition"]["greater than"]){
+                    return this.renderConfig["y condition"]["greater than"];
+                }
+            }
+            return null;
+        },
     },
     watch: {
         plotData(newData, oldData) {
@@ -353,85 +361,62 @@ export default Vue.component("bulk-volcano-plot", {
                 .selectAll("text")
                 .style("font-size", this.fontSize);
 
-            if (!!renderConfig["x condition"]) {
-                if (this.upMin !== null) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr(
-                            "x1",
-                            this.x(this.upMin)
-                        )
-                        .attr("y1", margin.top)
-                        .attr(
-                            "x2",
-                            this.x(this.upMin)
-                        )
-                        .attr("y2", margin.top + adjHeight)
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
-
-                if (this.downMax !== null) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr(
-                            "x1",
-                            this.x(this.downMax)
-                        )
-                        .attr("y1", margin.top)
-                        .attr(
-                            "x2",
-                            this.x(this.downMax)
-                        )
-                        .attr("y2", margin.top + adjHeight)
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
+            if (this.upMin !== null) {
+                this.svg
+                    .select("#axisGroup")
+                    .append("line")
+                    .attr("style", "stroke-dasharray: 3,3")
+                    .attr(
+                        "x1",
+                        this.x(this.upMin)
+                    )
+                    .attr("y1", margin.top)
+                    .attr(
+                        "x2",
+                        this.x(this.upMin)
+                    )
+                    .attr("y2", margin.top + adjHeight)
+                    .attr("stroke", "#cccccc")
+                    .style("stroke-width", 1);
             }
 
-            if (!!renderConfig["y condition"]) {
-                if (!!renderConfig["y condition"]["greater than"]) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr("x1", margin.left)
-                        .attr(
-                            "y1",
-                            this.y(renderConfig["y condition"]["greater than"])
-                        )
-                        .attr("x2", margin.left + width)
-                        .attr(
-                            "y2",
-                            this.y(renderConfig["y condition"]["greater than"])
-                        )
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
-
-                if (!!renderConfig["y condition"]["lower than"]) {
-                    this.svg
-                        .select("#axisGroup")
-                        .append("line")
-                        .attr("style", "stroke-dasharray: 3,3")
-                        .attr("x1", margin.left)
-                        .attr(
-                            "y1",
-                            this.y(renderConfig["y condition"]["lower than"])
-                        )
-                        .attr("x2", margin.left + width)
-                        .attr(
-                            "y2",
-                            this.y(renderConfig["y condition"]["lower than"])
-                        )
-                        .attr("stroke", "#cccccc")
-                        .style("stroke-width", 1);
-                }
+            if (this.downMax !== null) {
+                this.svg
+                    .select("#axisGroup")
+                    .append("line")
+                    .attr("style", "stroke-dasharray: 3,3")
+                    .attr(
+                        "x1",
+                        this.x(this.downMax)
+                    )
+                    .attr("y1", margin.top)
+                    .attr(
+                        "x2",
+                        this.x(this.downMax)
+                    )
+                    .attr("y2", margin.top + adjHeight)
+                    .attr("stroke", "#cccccc")
+                    .style("stroke-width", 1);
             }
+
+            if (this.pThresholdMin !== null) {
+                this.svg
+                    .select("#axisGroup")
+                    .append("line")
+                    .attr("style", "stroke-dasharray: 3,3")
+                    .attr("x1", margin.left)
+                    .attr(
+                        "y1",
+                        this.y(this.pThresholdMin)
+                    )
+                    .attr("x2", margin.left + width)
+                    .attr(
+                        "y2",
+                        this.y(this.pThresholdMin)
+                    )
+                    .attr("stroke", "#cccccc")
+                    .style("stroke-width", 1);
+                }
 
             // render circle or triangle
             sumstat.map((d) => {
