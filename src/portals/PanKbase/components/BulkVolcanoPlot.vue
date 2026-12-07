@@ -537,10 +537,9 @@ export default Vue.component("bulk-volcano-plot", {
                 .select("#axisGroup")
                 .selectAll(".highlightCircle")
                 .remove();
-            this.svg.select("#volcano-highlighted-gene-box")
-                .remove;
-            this.svg.select("#volcano-highlighted-gene-text")
-                .remove;
+            this.svg.select("#highlightedGeneBox")
+                
+                .remove();
 
             let dataItem = this.plotData.find((d) => d.gene === gene);
             if (dataItem === undefined) {
@@ -564,14 +563,19 @@ export default Vue.component("bulk-volcano-plot", {
                 .on("mouseleave", (g) => mouseTooltip.hide())
                 .on("click", (g) => this.clickDot(g));
 
-            this.svg.append("rect")
+            this.svg.append("g")
+                .attr("transform", "translate(0,0)")
+                .attr("id", "highlightedGeneBox")
+            this.svg.select("#highlightedGeneBox")
+                .append("rect")
                 .attr("x",  0)
                 .attr("y", 2 * this.legendLineSpacing)
                 .attr("id", "volcano-highlighted-gene-box")
                 .attr("width", 15)
                 .attr("height", 15)
                 .attr("fill", "#ff9900");
-            this.svg.append("text")
+            this.svg.select("#highlightedGeneBox")
+                .append("text")
                 .attr("id", "volcano-highlighted-gene-text")
                 .attr("x", this.legendLineSpacing)
                 .attr("y", 2 * this.legendLineSpacing + 15)
