@@ -89,12 +89,14 @@
                         </div>
                         <div class="row subtable-plots">
                             <div class="col-md-6">
-                                <bulk-violin-plot
+                                <functional-violin-plot
                                     v-if="catFields.length > 0"
                                     :data="subtableData[subtableKey(row.item)]"
                                     :gene="row.item.gene"
                                     :xField="catField?.key || catFields[0].key"
                                     :xLabel="catField?.label || catFields[0].label"
+                                    yField="norm_counts",
+                                    yAxisLabel="Gene expression (CPM)"
                                 />
                                 <div v-else class="no-fields">
                                     No categorical fields available for this dataset.
@@ -145,6 +147,7 @@ import Formatters from "@/utils/formatters";
 import DataDownload from "@/components/DataDownload.vue";
 import keyParams from "@/utils/keyParams";
 import BulkTable from "./BulkTable.vue";
+import FunctionalViolinPlot from "./FunctionalViolinPlot.vue";
 import uiUtils from "@/utils/uiUtils";
 import alertUtils from "@/utils/alertUtils";
 import plotUtils from "@/utils/plotUtils";
@@ -156,6 +159,7 @@ export default Vue.component("bulk-table", {
     components: {
         DataDownload,
         BulkTable,
+        FunctionalViolinPlot
     },
     props: [
         "bulkData",
