@@ -8,7 +8,7 @@
                 <div id="upcoming" v-if="$parent.upcoming !== null">
                     <div><strong>UPCOMING</strong></div>
                     <div v-for="item in $parent.upcoming" class="upcoming-item">
-                        <div class="upcoming-liner">
+                        
                             <a :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
                                 <div class="upcoming-small">
                                     <div>in {{ item.daysLeft }} days</div>
@@ -17,12 +17,11 @@
                                 <div class="upcoming-title">
                                     {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
                                 </div>
-                                <button>
-                                <b-icon icon="chevron-right"></b-icon>
-                            </button>
+                                <div class="upcoming-chevron">
+                                    <b-icon icon="chevron-right"></b-icon>
+                                </div>
                             </a>
-                            
-                        </div>
+                        
                     </div>
                 </div>
                 <img
@@ -453,11 +452,12 @@
     border-radius: 5px;
     padding: 2px;
 }
-.upcoming-liner button{
+.upcoming-chevron{
     background-color: inherit !important;
     border: none !important;
     color: black !important;
     font-weight: bold !important;
+    text-align: right;
 }
 .upcoming-small div{
     font-family: monospace;
