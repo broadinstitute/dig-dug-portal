@@ -57,10 +57,62 @@
                         {{ row.detailsShowing ? "Hide" : "Show" }}
                     </b-button>
                 </template>
-                <template #row-details="row">
+                <template #row-details="row">    
                     <div class="subtable-all" v-if="
                             subtableData[subtableKey(row.item)]?.length > 0"
                     >
+                        <div class="row subtable-selectors">
+                            <div class="col-md-1"></div>
+                            <div class="col-md-4">
+                                <div class="label">View data by categorical field.</div>
+                                <select v-model="catField">
+                                    <option v-for="field in
+                                        subtableFields[subtableKey(row.item)].filter(f => f.isCat)"
+                                        :value="field">
+                                        {{ field.label }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-2"></div>
+                            <div class="col-md-4">
+                                
+                                <div class="label">View data by continuous field.</div>
+                                <select v-model="contField">
+                                    <option v-for="field in 
+                                        subtableFields[subtableKey(row.item)].filter(f => f.isNumerical)"
+                                        :value="field">
+                                        {{ field.label }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-1"></div>
+                        </div>
+                        <div class="row subtable-plots">
+                            <div class="col-md-6">
+                                <bulk-violin-plot
+                                    v-if="catFields.length > 0"
+                                    :data="subtableData[subtableKey(row.item)]"
+                                    :gene="row.item.gene"
+                                    :xField="catField?.key || catFields[0].key"
+                                    :xLabel="catField?.label || catFields[0].label"
+                                />
+                                <div v-else class="no-fields">
+                                    No categorical fields available for this dataset.
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <scatterplot
+                                    v-if="contFields.length > 0"
+                                    :plotData="subtableData[subtableKey(row.item)]"
+                                    :config="scatterConfig"
+                                    :plotId="`bulk_${row.item.gene}`"
+                                    :hideDownload="true"
+                                    :tightenLeft="true">
+                                </scatterplot>
+                                <div v-else class="no-fields">
+                                    No continuous fields available for this dataset.</div>
+                                </div>
+                        </div>
                     <bulk-table              
                         :bulkData="subtableData[subtableKey(row.item)]"
                         :config="{fields : subtableFields[subtableKey(row.item)]}"
@@ -128,7 +180,9 @@ export default Vue.component("bulk-table", {
             tableYField: "-log10P",
             tableXField: "logFoldChange",
             up: "upregulated",
-            down: "downregulated"
+            down: "downregulated",
+            catFields: [],
+            contFields: [],
         };
     },
     mounted(){
@@ -246,6 +300,8 @@ export default Vue.component("bulk-table", {
                     sortable: true,
                     isNumerical: true
                 }});
+            this.catFields = catFields;
+            this.contFields = contFields;
             if (!this.contField || !contFields.includes(this.contField)){
                 this.contField = contFields[0];
             }
@@ -254,6 +310,7 @@ export default Vue.component("bulk-table", {
             }
             fields = fields.concat(catFields);
             fields = fields.concat(contFields);
+            console.log(JSON.stringify(fields));
             return fields;
         },
         toNumeric(geneData, fields){

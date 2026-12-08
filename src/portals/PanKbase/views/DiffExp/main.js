@@ -247,7 +247,6 @@ new Vue({
                 c.cellType = cellType;
                 c.comp = splitPoint === -1 ? this.t1dVsControl : c.trimmed.slice(0,splitPoint);
             })
-            console.log(JSON.stringify(cellTypes));
             return cellTypes;
         },
         cellTypes(){
