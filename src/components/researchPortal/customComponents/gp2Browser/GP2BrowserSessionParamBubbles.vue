@@ -234,7 +234,6 @@ import {
     lookupGeneMatches,
 } from "../kpVariantSifter/variantSifterSearchUtils.js";
 import {
-    getProjectConfig,
     listVksProjects,
     normalizeGwasCeToken,
     normalizeProjectId,
@@ -379,7 +378,6 @@ export default {
         },
         bubbles() {
             const session = this.searchSession || {};
-            const project = getProjectConfig(this.projectId);
             const phenotype =
                 String(session.phenotype?.description || "").trim() ||
                 String(session.phenotype?.name || "").trim() ||
@@ -391,11 +389,6 @@ export default {
                 "Region";
 
             const items = [
-                {
-                    id: "project",
-                    title: "Project",
-                    value: project.label || "Default (KP)",
-                },
                 {
                     id: "phenotype",
                     title: "Phenotype",

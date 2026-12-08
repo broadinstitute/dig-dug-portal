@@ -177,8 +177,19 @@
                     :key="card.id"
                     type="button"
                     class="vks-welcome-feature-card"
+                    :class="{ 'is-coming-soon': card.comingSoon }"
+                    :disabled="Boolean(card.comingSoon)"
+                    :aria-disabled="card.comingSoon ? 'true' : 'false'"
+                    :title="card.comingSoon ? 'Coming soon' : card.title"
                     @click="onFeatureCardClick(card)"
                 >
+                    <span
+                        v-if="card.comingSoon"
+                        class="vks-welcome-feature-ribbon"
+                        aria-hidden="true"
+                    >
+                        Coming soon
+                    </span>
                     <img
                         class="vks-welcome-feature-icon"
                         :src="card.icon"
@@ -298,6 +309,7 @@ export default {
                     description:
                         "Browse phenotypes linked to your locus and open related association evidence.",
                     icon: "/images/gp2_browser/asso_phenotypes.svg",
+                    comingSoon: true,
                 },
             ],
         };
@@ -602,7 +614,7 @@ export default {
             return "";
         },
         onFeatureCardClick(card) {
-            if (!card?.id) {
+            if (!card?.id || card.comingSoon) {
                 return;
             }
             this.$emit("open-feature", { action: card.id });
@@ -889,6 +901,7 @@ export default {
 }
 
 .vks-welcome-feature-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -902,12 +915,38 @@ export default {
     box-shadow: 0 4px 14px rgba(20, 22, 30, 0.1);
     text-align: center;
     cursor: pointer;
+    overflow: hidden;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.vks-welcome-feature-card:hover {
+.vks-welcome-feature-card:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(20, 22, 30, 0.14);
+}
+
+.vks-welcome-feature-card.is-coming-soon,
+.vks-welcome-feature-card:disabled {
+    cursor: default;
+}
+
+.vks-welcome-feature-ribbon {
+    position: absolute;
+    top: 17px;
+    right: -25px;
+    z-index: 1;
+    width: 118px;
+    padding: 4px 0;
+    background: linear-gradient(90deg, #207163 0%, #52bd88 100%);
+    color: #ffffff;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    text-align: center;
+    transform: rotate(35deg);
+    box-shadow: 0 2px 6px rgba(20, 22, 30, 0.18);
+    pointer-events: none;
 }
 
 .vks-welcome-feature-icon {
