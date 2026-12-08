@@ -6,23 +6,21 @@
         <div class="pkb-hero">
             <div class="pkb-hero-bg">
                 <div id="upcoming" v-if="$parent.upcoming !== null">
-                    <div><strong>UPCOMING</strong></div>
-                    <div v-for="item in $parent.upcoming" class="upcoming-item">
-                        
-                            <a :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
-                                <div class="upcoming-small">
-                                    <div>in {{ item.daysLeft }} days</div>
-                                    <div>{{ item.prettyDate }}</div>
-                                </div>
-                                <div class="upcoming-title">
-                                    {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
-                                </div>
-                                <div class="upcoming-chevron">
-                                    <b-icon icon="chevron-right"></b-icon>
-                                </div>
-                            </a>
-                        
-                    </div>
+                    <div class="upcoming-header">UPCOMING</div>
+                    <a v-for="item in $parent.upcoming" class="upcoming-item" :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
+                        <div class="upcoming-small">
+                            <div>in {{ item.daysLeft }} days</div>
+                            <div>{{ item.prettyDate }}</div>
+                        </div>
+                        <div class="upcoming-label">
+                            <div class="upcoming-title">
+                                {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
+                            </div>
+                            <div class="upcoming-chevron">
+                                <b-icon icon="chevron-right"></b-icon>
+                            </div>
+                        </div>
+                    </a>
                 </div>
                 <img
                     src="https://hugeampkpncms.org/sites/default/files/images/pankbase/pankbase_hero_bg.jpg"
@@ -429,7 +427,8 @@
 
 #upcoming {
     color: rgb(118 118 118);
-    background-color: rgb(217 217 217);
+    background-color: rgb(251 251 251);
+    border: 1px solid #eee;
     border-radius: 10px;
     position: absolute;
     top: 30px;
@@ -437,15 +436,28 @@
     z-index: 1;
     width: 250px;
     padding: 5px;
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: rgba(50, 50, 93, 0.25) 0px 13px 27px -5px, rgba(0, 0, 0, 0.3) 0px 8px 16px -8px;
 }
-#upcoming div:first-child{
-    text-align: right;
+.upcoming-header{
+    font-weight: bold;
+    padding: 0 4px;
+    color: #219197;
 }
 .upcoming-item {
-    background-color: rgb(205 243 213);
-    display: block;
+    background-color: rgb(207 235 236);
+    display: flex;
+    flex-direction: column;
     border-radius: 5px;
+    padding: 5px;
+    width: 100%;
+}
+.upcoming-item:hover {
+    color: inherit !important;
+    text-decoration: inherit;
+    background: rgb(181 219 220);
 }
 .upcoming-liner {
     background-color: rgb(205 243 213);
@@ -459,22 +471,24 @@
     font-weight: bold !important;
     text-align: right;
 }
-.upcoming-small div{
-    font-family: monospace;
-    font-size: smaller;
-    display: block;
-    font-weight: bold;
-}
-.upcoming-small div:first-child{
-    float: left;
-}
-.upcoming-small div:last-child{
-    float: right;
-    margin-right: 25px;
+.upcoming-small{
+    display:flex;
+    justify-content: space-between;
+    font-size:11px;
+    font-family: system-ui;
+    font-weight: normal;
+    color: black;
 }
 .upcoming-title {
     color: black;
-    text-align: left;
-    float: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 93%;
+}
+.upcoming-label{
+    display:flex;
+    align-items: center;
+    justify-content: space-between;
 }
 </style>
