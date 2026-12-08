@@ -18,8 +18,10 @@
                                     {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
                                 </div>
                             </a>
+                            <button>
+                                <b-icon icon="chevron-right"></b-icon>
+                            </button>
                         </div>
-                        <div class="upcoming-arrow">❯</div>
                     </div>
                 </div>
                 <img
@@ -445,19 +447,30 @@
     display: block;
     border-radius: 5px;
 }
+.upcoming-liner {
+    background-color: rgb(205 243 213);
+}
+.upcoming-liner button{
+    background-color: inherit !important;
+    border: none !important;
+    color: black !important;
+}
 .upcoming-small div{
     font-family: monospace;
     font-size: smaller;
     display: block;
+    font-weight: bold;
 }
 .upcoming-small div:first-child{
     float: left;
 }
 .upcoming-small div:last-child{
     float: right;
+    margin-right: 50px;
 }
 .upcoming-title {
     display: inline-block;
     color: black;
+    text-align: left;
 }
 </style>

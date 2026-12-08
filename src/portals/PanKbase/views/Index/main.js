@@ -19,6 +19,9 @@ import "../../assets/pkb-styles.css";
 
 import { pankbaseMixin } from "../../mixins/pankbaseMixin.js";
 import { getPankbaseContent } from "@/portals/PanKbase/utils/content";
+import { BootstrapVue, IconsPlugin } from "bootstrap-vue";
+Vue.use(BootstrapVue);
+Vue.use(IconsPlugin);
 
 new Vue({
     components: {
