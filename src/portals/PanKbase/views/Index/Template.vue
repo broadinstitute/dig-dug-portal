@@ -6,13 +6,17 @@
         <div class="pkb-hero">
             <div class="pkb-hero-bg">
                 <div id="upcoming" v-if="$parent.upcoming !== null">
-                    <strong>UPCOMING</strong>
+                    <div><strong>UPCOMING</strong></div>
                     <div v-for="item in $parent.upcoming" class="upcoming-item">
-                        <div class="upcoming-small">
-                            <div>in {{ item.daysLeft }} days</div>
-                            <div>{{ item.prettyDate }}</div>
-                        </div>
-                        <div class="upcoming-title">{{ item.title }}</div>
+                        <a :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
+                            <div class="upcoming-liner">
+                                <div class="upcoming-small">
+                                    <div>in {{ item.daysLeft }} days</div>
+                                    <div>{{ item.prettyDate }}</div>
+                                </div>
+                                <div class="upcoming-title">{{ item.title }}</div>
+                            </div>
+                        </a>
                     </div>
                 </div>
                 <img
@@ -417,6 +421,7 @@
 .news-thumbnail img {
     mix-blend-mode: darken;
 }
+
 #upcoming {
     color: rgb(118 118 118);
     background-color: rgb(217 217 217);
@@ -426,10 +431,11 @@
     right: 30px;
     z-index: 1;
     width: 250px;
-    height: 175px;
     padding: 5px;
-    font-weight: bold;
     display: block;
+}
+#upcoming div:first-child{
+    text-align: right;
 }
 .upcoming-item {
     background-color: rgb(205 243 213);
@@ -437,6 +443,7 @@
     border-radius: 5px;
 }
 .upcoming-small div{
+    font-family: monospace;
     font-size: smaller;
     display: block;
 }
@@ -448,5 +455,6 @@
 }
 .upcoming-title {
     display: inline-block;
+    color: black;
 }
 </style>
