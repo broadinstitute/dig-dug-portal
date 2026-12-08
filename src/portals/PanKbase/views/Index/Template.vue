@@ -5,14 +5,19 @@
         <!-- BODY -->
         <div class="pkb-hero">
             <div class="pkb-hero-bg">
+                <div id="upcoming">
+                    UPCOMING
+                </div>
                 <img
                     src="https://hugeampkpncms.org/sites/default/files/images/pankbase/pankbase_hero_bg.jpg"
                 />
             </div>
             <div class="pbk-hero-title">
+                
                 {{ $parent.content.hero.blurb }}
             </div>
         </div>
+        
 
         <div class="pkb-search">
             <div style="font-weight: bold;">Search Gene</div>
@@ -404,5 +409,15 @@
 }
 .news-thumbnail img {
     mix-blend-mode: darken;
+}
+#upcoming {
+    background-color: lightgray;
+    border-radius: 5px;
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    z-index: 1;
+    width: 250px;
+    height: 175px;
 }
 </style>
