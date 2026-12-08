@@ -96,7 +96,7 @@ export default Vue.component("bulk-heatmap", {
             let textLines = [];
             let words = this.captionText.split(" ");
             let currentLine = "";
-            let maxLineLength = 85;
+            let maxLineLength = 75;
             words.forEach(word => {
                 if (currentLine.length + word.length <= maxLineLength){
                     currentLine = `${currentLine}${word} `;
@@ -307,7 +307,6 @@ export default Vue.component("bulk-heatmap", {
                 .attr("y", adjHeight + 100)
                 .attr("font-weight", "bold")
                 .attr("text-anchor", "end")
-                .attr("font-size", "smaller")
                 .text(this.caption.bold);
 
             let captionLineSpace = 15;
@@ -318,7 +317,6 @@ export default Vue.component("bulk-heatmap", {
                     .attr("x", 0)
                     .attr("y", adjHeight + 100 + i * captionLineSpace)
                     .attr("text-anchor", "start")
-                    .attr("font-size", "smaller")
                     .text(this.caption.text[i]);
             }
 
