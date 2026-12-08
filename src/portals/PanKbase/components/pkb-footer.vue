@@ -20,7 +20,7 @@
             <a href="https://bsky.app/profile/pankbase.bsky.social"  target="_blank" title="@pankbase.bsky.social">
                 <img src="https://hugeampkpncms.org/sites/default/files/images/logos/external/bluesky-black.svg">
             </a>
-            <a href="https://www.linkedin.com/groups/13199008/" target="_blank" title="LinkedIn">
+            <a href="https://www.linkedin.com/groups/13353195/" target="_blank" title="LinkedIn">
                 <img src="https://hugeampkpncms.org/sites/default/files/images/logos/external/linkedin-black.svg">
             </a>
             <a href="https://github.com/PanKbase" target="_blank" title="GitHub">

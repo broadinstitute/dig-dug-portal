@@ -104,7 +104,7 @@ export default Vue.component("bulk-volcano-plot", {
             let textLines = [];
             let words = text.split(" ");
             let currentLine = "";
-            let maxLineLength = 85;
+            let maxLineLength = 72;
             words.forEach(word => {
                 if (currentLine.length + word.length <= maxLineLength){
                     currentLine = `${currentLine}${word} `;
@@ -288,7 +288,6 @@ export default Vue.component("bulk-volcano-plot", {
                 .attr("y", adjHeight + 100)
                 .attr("font-weight", "bold")
                 .attr("text-anchor", "end")
-                .attr("font-size", "smaller")
                 .text(this.caption.bold);
 
             let captionLineSpace = 15;
@@ -299,7 +298,6 @@ export default Vue.component("bulk-volcano-plot", {
                     .attr("x", margin.left - 25)
                     .attr("y", adjHeight + 100 + i * captionLineSpace)
                     .attr("text-anchor", "start")
-                    .attr("font-size", "smaller")
                     .text(this.caption.text[i]);
             }
 
