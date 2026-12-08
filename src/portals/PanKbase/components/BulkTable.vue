@@ -310,6 +310,9 @@ export default Vue.component("bulk-table", {
                     sortable: true,
                     isNumerical: true
                 }});
+            contFields.forEach(c => {if (c.label.toUpperCase() === "BMI"){
+                c.label = "BMI"
+            }});
             this.catFields = catFields;
             this.contFields = contFields;
             if (!this.contField || !contFields.includes(this.contField)){
