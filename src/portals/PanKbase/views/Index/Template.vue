@@ -5,8 +5,15 @@
         <!-- BODY -->
         <div class="pkb-hero">
             <div class="pkb-hero-bg">
-                <div id="upcoming">
-                    UPCOMING
+                <div id="upcoming" v-if="$parent.upcoming !== null">
+                    <strong>UPCOMING</strong>
+                    <div v-for="item in $parent.upcoming" class="upcoming-item">
+                        <div class="upcoming-small">
+                            <div>in {{ item.daysLeft }} days</div>
+                            <div>{{ item.prettyDate }}</div>
+                        </div>
+                        <div class="upcoming-title">{{ item.title }}</div>
+                    </div>
                 </div>
                 <img
                     src="https://hugeampkpncms.org/sites/default/files/images/pankbase/pankbase_hero_bg.jpg"
@@ -411,13 +418,35 @@
     mix-blend-mode: darken;
 }
 #upcoming {
-    background-color: lightgray;
-    border-radius: 5px;
+    color: rgb(118 118 118);
+    background-color: rgb(217 217 217);
+    border-radius: 10px;
     position: absolute;
     top: 30px;
     right: 30px;
     z-index: 1;
     width: 250px;
     height: 175px;
+    padding: 5px;
+    font-weight: bold;
+    display: block;
+}
+.upcoming-item {
+    background-color: rgb(205 243 213);
+    display: block;
+    border-radius: 5px;
+}
+.upcoming-small div{
+    font-size: smaller;
+    display: block;
+}
+.upcoming-small div:first-child{
+    float: left;
+}
+.upcoming-small div:last-child{
+    float: right;
+}
+.upcoming-title {
+    display: inline-block;
 }
 </style>
