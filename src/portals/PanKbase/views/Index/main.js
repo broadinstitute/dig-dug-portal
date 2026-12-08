@@ -248,10 +248,10 @@ new Vue({
                         logo:"https://hugeampkpncms.org/sites/default/files/images/pankbase/logo_pancreatlas.png"
                     },{
                         url:"https://cmdga.org/",
-                        logo:"https://hugeampkpncms.org/sites/default/files/images/pankbase/logo_cmdga.png"
+                        logo:"https://hugeampkpncms.org/sites/default/files/images/pankbase/logo_cmdga_new.png"
                     },{
                         url:"https://hugeamp.org/",
-                        logo:"https://hugeampkpncms.org/sites/default/files/images/pankbase/logo_cmdkp.png"
+                        logo:"https://hugeampkpncms.org/sites/default/files/images/pankbase/logo_cmdkp_new1.png"
                     },{
                         url:"https://dknet.org/",
                         logo:"https://hugeampkpncms.org/sites/default/files/images/pankbase/logo_dknet.png"
