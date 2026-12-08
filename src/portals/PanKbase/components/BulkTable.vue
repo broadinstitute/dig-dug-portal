@@ -39,6 +39,9 @@
                 :sort-icon-left="true"
                 :tbody-tr-class="rowClasses"
             >
+                <template #head(expand)="r">
+                    {{ isDefaultComp ? "Gene query" : ""}}
+                </template>
                 <template #cell(gene)="r">
                     <!-- Link to where? -->
                     <a>
@@ -46,7 +49,7 @@
                     </a>
                 </template>
                 <template #cell(expand)="row">
-                    <b-button
+                    <b-button v-if="isDefaultComp"
                         variant="outline-primary"
                         size="sm"
                         @click="showDetails(row, 1)"
@@ -54,10 +57,65 @@
                         {{ row.detailsShowing ? "Hide" : "Show" }}
                     </b-button>
                 </template>
-                <template #row-details="row">
+                <template #row-details="row">    
                     <div class="subtable-all" v-if="
                             subtableData[subtableKey(row.item)]?.length > 0"
                     >
+                        <div class="row subtable-selectors">
+                            <div class="col-md-1"></div>
+                            <div class="col-md-4">
+                                <div class="label">View data by categorical field.</div>
+                                <select v-model="catField">
+                                    <option v-for="field in
+                                        subtableFields[subtableKey(row.item)].filter(f => f.isCat)"
+                                        :value="field">
+                                        {{ field.label }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-2"></div>
+                            <div class="col-md-4">
+                                
+                                <div class="label">View data by continuous field.</div>
+                                <select v-model="contField">
+                                    <option v-for="field in 
+                                        subtableFields[subtableKey(row.item)].filter(f => f.isNumerical)"
+                                        :value="field">
+                                        {{ field.label }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-md-1"></div>
+                        </div>
+                        <div class="row subtable-plots">
+                            <div class="col-md-6" style="padding:10px">
+                                <functional-violin-plot
+                                    v-if="catFields.length > 0"
+                                    :data="subtableData[subtableKey(row.item)]"
+                                    :gene="row.item.gene"
+                                    :xField="catField?.key || catFields[0].key"
+                                    :xLabel="catField?.label || catFields[0].label"
+                                    yField="norm_counts",
+                                    yLabel="Gene expression (CPM)"
+                                    :isDiffExp="true"
+                                />
+                                <div v-else class="no-fields">
+                                    No categorical fields available for this dataset.
+                                </div>
+                            </div>
+                            <div class="col-md-6 scatterplot">
+                                <scatterplot
+                                    v-if="contFields.length > 0"
+                                    :plotData="subtableData[subtableKey(row.item)]"
+                                    :config="scatterConfig"
+                                    :plotId="`bulk_${row.item.gene}`"
+                                    :hideDownload="true"
+                                    :tightenLeft="true">
+                                </scatterplot>
+                                <div v-else class="no-fields">
+                                    No continuous fields available for this dataset.</div>
+                                </div>
+                        </div>
                     <bulk-table              
                         :bulkData="subtableData[subtableKey(row.item)]"
                         :config="{fields : subtableFields[subtableKey(row.item)]}"
@@ -90,17 +148,24 @@ import Formatters from "@/utils/formatters";
 import DataDownload from "@/components/DataDownload.vue";
 import keyParams from "@/utils/keyParams";
 import BulkTable from "./BulkTable.vue";
+import FunctionalViolinPlot from "./FunctionalViolinPlot.vue";
 import uiUtils from "@/utils/uiUtils";
 import alertUtils from "@/utils/alertUtils";
 import plotUtils from "@/utils/plotUtils";
 import sortUtils from "@/utils/sortUtils";
 import dataConvert from "@/utils/dataConvert";
 
-const BIO_INDEX_HOST = "https://bioindex.pankbase.org";
+import * as biUtils from "@/utils/bioIndexUtils";
+const BIO_INDEX_HOST = biUtils.BIO_INDEX_HOST.indexOf("dev") === -1 
+    ? "https://bioindex.pankbase.org"
+    : "https://bioindex-dev.pankbase.org";
+
+
 export default Vue.component("bulk-table", {
     components: {
         DataDownload,
         BulkTable,
+        FunctionalViolinPlot
     },
     props: [
         "bulkData",
@@ -109,7 +174,8 @@ export default Vue.component("bulk-table", {
         "filter",
         "dataset",
         "highlightedGene",
-        "regulationConditions"
+        "regulationConditions",
+        "isDefaultComp"
     ],
     data() {
         return {
@@ -124,7 +190,9 @@ export default Vue.component("bulk-table", {
             tableYField: "-log10P",
             tableXField: "logFoldChange",
             up: "upregulated",
-            down: "downregulated"
+            down: "downregulated",
+            catFields: [],
+            contFields: [],
         };
     },
     mounted(){
@@ -242,6 +310,11 @@ export default Vue.component("bulk-table", {
                     sortable: true,
                     isNumerical: true
                 }});
+            contFields.forEach(c => {if (c.label.toUpperCase() === "BMI"){
+                c.label = "BMI"
+            }});
+            this.catFields = catFields;
+            this.contFields = contFields;
             if (!this.contField || !contFields.includes(this.contField)){
                 this.contField = contFields[0];
             }
@@ -250,6 +323,7 @@ export default Vue.component("bulk-table", {
             }
             fields = fields.concat(catFields);
             fields = fields.concat(contFields);
+            console.log(JSON.stringify(fields));
             return fields;
         },
         toNumeric(geneData, fields){
@@ -347,5 +421,10 @@ button {
 }
 #bulk-table {
     margin-top: 10px;
+}
+</style>
+<style>
+div.scatterplot div.download-chart {
+    display: none !important;
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
     <div>
-        <div class="label">{{ yField }}</div>
+        <div class="label" v-if="!isDiffExp">{{ yField }}</div>
         <div class="plot" v-if="plotId !== null" :id="plotId"></div>
     </div>
 </template>
@@ -32,6 +32,10 @@ export default Vue.component("functional-violin-plot", {
             type: (String, null),
             required: false,
         },
+        isDiffExp: {
+            type: Boolean,
+            required: false
+        }
     },
     data() {
         return {
@@ -108,6 +112,10 @@ export default Vue.component("functional-violin-plot", {
         },
         drawChart() {
             if (!this.data) return;
+            if (this.isDiffExp){
+                this.plotHeight = 350;
+                this.margin.bottom = 100;
+            }
             let plotId = `#${this.plotId}`;
 
             //Clear existing

@@ -61,6 +61,7 @@ new Vue({
             datasets: [],
             endpoint: "single-cell-bulk-z-norm",
             documentation: null,
+            t1dVsControl: "T1D vs. control",
             sampleMetadata: {},
             utils: {
                 uiUtils: uiUtils,
@@ -244,7 +245,7 @@ new Vue({
                 let splitPoint = c.trimmed.indexOf("_");
                 let cellType = splitPoint === -1 ? c.trimmed : c.trimmed.slice(splitPoint + 1);
                 c.cellType = cellType;
-                c.comp = splitPoint === -1 ? "T1D vs. control" : c.trimmed.slice(0,splitPoint);
+                c.comp = splitPoint === -1 ? this.t1dVsControl : c.trimmed.slice(0,splitPoint);
             })
             return cellTypes;
         },
@@ -259,6 +260,11 @@ new Vue({
         },
         bulkMetadataEntry(){
             return this.bulkMetadata.find(d => d.datasetId === this.$store.state.selectedDataset);
+        },
+        isDefaultComp(){
+            return this.annotatedDatasets.find(
+                d => d.dataset === this.$store.state.selectedDataset
+            ).comp === this.t1dVsControl;
         }
     },
     async mounted() {
