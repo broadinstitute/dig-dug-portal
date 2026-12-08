@@ -1,6 +1,21 @@
 <template>
     <div class="vks-welcome" role="region" aria-label="Start a new search">
         <div class="vks-welcome-card">
+            <section
+                v-if="showUserGuide"
+                class="vks-welcome-guide"
+                aria-label="First-visit user guide"
+            >
+                <p class="vks-welcome-guide-title">New here? Start with a quick tour</p>
+                <button
+                    type="button"
+                    class="vks-welcome-guide-getting-around"
+                    @click="onOpenGettingAround"
+                >
+                    Open Getting Around
+                </button>
+            </section>
+
             <form class="vks-welcome-form" @submit.prevent="onSubmit">
                 <h3 class="vks-welcome-form-title">Start a new search</h3>
 
@@ -177,8 +192,19 @@
                     :key="card.id"
                     type="button"
                     class="vks-welcome-feature-card"
+                    :class="{ 'is-coming-soon': card.comingSoon }"
+                    :disabled="Boolean(card.comingSoon)"
+                    :aria-disabled="card.comingSoon ? 'true' : 'false'"
+                    :title="card.comingSoon ? 'Coming soon' : card.title"
                     @click="onFeatureCardClick(card)"
                 >
+                    <span
+                        v-if="card.comingSoon"
+                        class="vks-welcome-feature-ribbon"
+                        aria-hidden="true"
+                    >
+                        Coming soon
+                    </span>
                     <img
                         class="vks-welcome-feature-icon"
                         :src="card.icon"
@@ -215,6 +241,10 @@ import {
     applyGwasCeMetadataToSearchFields,
     fetchGwasCeTokenMetadata,
 } from "../kpVariantSifter/variantSifterGwasCeMetadataApi.js";
+import {
+    hasSeenGp2WelcomeGuide,
+    markGp2WelcomeGuideSeen,
+} from "./gp2BrowserVideoTutorials.js";
 
 let welcomeFieldCounter = 0;
 const GENE_LOOKUP_DEBOUNCE_MS = 200;
@@ -298,8 +328,10 @@ export default {
                     description:
                         "Browse phenotypes linked to your locus and open related association evidence.",
                     icon: "/images/gp2_browser/asso_phenotypes.svg",
+                    comingSoon: true,
                 },
             ],
+            showUserGuide: !hasSeenGp2WelcomeGuide(),
         };
     },
     computed: {
@@ -602,10 +634,15 @@ export default {
             return "";
         },
         onFeatureCardClick(card) {
-            if (!card?.id) {
+            if (!card?.id || card.comingSoon) {
                 return;
             }
             this.$emit("open-feature", { action: card.id });
+        },
+        onOpenGettingAround() {
+            markGp2WelcomeGuideSeen();
+            this.showUserGuide = false;
+            this.$emit("open-getting-around");
         },
         async onSubmit() {
             this.errorMessage = "";
@@ -704,6 +741,47 @@ export default {
     border: 1px solid var(--cfde-border, #e6e1d6);
     border-radius: 12px;
     box-shadow: 0 12px 36px rgba(20, 22, 30, 0.1);
+    overflow: hidden;
+}
+
+.vks-welcome-guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--cfde-border, #e6e1d6);
+    background: #52bd88;
+    border-radius: 12px 12px 0 0;
+}
+
+.vks-welcome-guide-title {
+    flex: 1 1 auto;
+    margin: 0;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.vks-welcome-guide-getting-around {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid #ffffff;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #207163;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.vks-welcome-guide-getting-around:hover {
+    color: #ffffff;
+    background: #207163;
+    border-color: #207163;
 }
 
 .vks-welcome-form {
@@ -889,6 +967,7 @@ export default {
 }
 
 .vks-welcome-feature-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -902,12 +981,38 @@ export default {
     box-shadow: 0 4px 14px rgba(20, 22, 30, 0.1);
     text-align: center;
     cursor: pointer;
+    overflow: hidden;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.vks-welcome-feature-card:hover {
+.vks-welcome-feature-card:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(20, 22, 30, 0.14);
+}
+
+.vks-welcome-feature-card.is-coming-soon,
+.vks-welcome-feature-card:disabled {
+    cursor: default;
+}
+
+.vks-welcome-feature-ribbon {
+    position: absolute;
+    top: 17px;
+    right: -25px;
+    z-index: 1;
+    width: 118px;
+    padding: 4px 0;
+    background: linear-gradient(90deg, #207163 0%, #52bd88 100%);
+    color: #ffffff;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    text-align: center;
+    transform: rotate(35deg);
+    box-shadow: 0 2px 6px rgba(20, 22, 30, 0.18);
+    pointer-events: none;
 }
 
 .vks-welcome-feature-icon {

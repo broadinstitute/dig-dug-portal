@@ -129,7 +129,10 @@ export default {
                 {
                     id: "help",
                     label: "Help",
-                    items: [{ id: "gettingAround", label: "Getting Around" }],
+                    items: [
+                        { id: "gettingAround", label: "Getting Around" },
+                        { id: "learnBrowser", label: "Learn browser" },
+                    ],
                 },
             ];
         },

@@ -12,6 +12,7 @@
                 @start-search="$emit('start-search', $event)"
                 @import-session="$emit('import-session')"
                 @open-feature="$emit('open-feature', $event)"
+                @open-getting-around="$emit('open-getting-around')"
             />
             <div v-if="canvasActive" class="vks-canvas-tracks">
                 <template v-for="section in canvasTrackSections">

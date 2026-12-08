@@ -59,10 +59,15 @@
             aria-hidden="true"
         ></div>
 
-        <VariantSifterWorkspaceGuide
-            v-if="canvasActive"
+        <GP2BrowserGettingAround
             :open="workspaceGuideOpen"
             @close="workspaceGuideOpen = false"
+            @open-learn="learnBrowserOpen = true"
+        />
+
+        <GP2BrowserLearnPanel
+            :open="learnBrowserOpen"
+            @close="learnBrowserOpen = false"
         />
 
         <input
@@ -145,6 +150,7 @@
                     @start-search="onStartSearch"
                     @import-session="openSessionImport"
                     @open-feature="onWelcomeFeatureOpen"
+                    @open-getting-around="workspaceGuideOpen = true"
                     @open-pubmed-hits="onOpenGenePubmedHits"
                 />
                 <GP2BrowserAiAssistantPanel
@@ -356,7 +362,8 @@ import {
     normalizeGp2GeneScoreVisibleFields,
 } from "./gp2Browser/gp2BrowserLocusSummaryApi.js";
 import GP2BrowserSessionParamBubbles from "./gp2Browser/GP2BrowserSessionParamBubbles.vue";
-import VariantSifterWorkspaceGuide from "./kpVariantSifter/VariantSifterWorkspaceGuide.vue";
+import GP2BrowserGettingAround from "./gp2Browser/GP2BrowserGettingAround.vue";
+import GP2BrowserLearnPanel from "./gp2Browser/GP2BrowserLearnPanel.vue";
 import VariantSifterExportSessionModal from "./kpVariantSifter/VariantSifterExportSessionModal.vue";
 import VariantSifterRegionLoadBubble from "./kpVariantSifter/VariantSifterRegionLoadBubble.vue";
 import {
@@ -848,7 +855,8 @@ export default Vue.component("gp2-browser", {
         GP2BrowserSettingsPanel,
         GP2BrowserSessionParamBubbles,
         GP2BrowserSessionSavePrompt,
-        VariantSifterWorkspaceGuide,
+        GP2BrowserGettingAround,
+        GP2BrowserLearnPanel,
         VariantSifterExportSessionModal,
         VariantSifterRegionLoadBubble,
     },
@@ -868,6 +876,8 @@ export default Vue.component("gp2-browser", {
             sessionSaveBusy: false,
             /** `newSession` | `importSession` | "" — leave-guard before replace. */
             sessionLeavePendingAction: "",
+            /** Auto-hide timer for the passive dirty suggestion. */
+            sessionSavePromptTimer: null,
             genePubmedHitsOpen: false,
             genePubmedHitsGene: "",
             genePubmedHitsCount: null,
@@ -945,6 +955,7 @@ export default Vue.component("gp2-browser", {
             exportSessionOpen: false,
             exportSessionBusy: false,
             workspaceGuideOpen: false,
+            learnBrowserOpen: false,
             activeResearchPanelId: null,
             literatureEvidenceState: emptyLiteratureEvidenceState(),
             /** When LE was started from the assistant action, stream step messages there. */
@@ -1244,6 +1255,7 @@ export default Vue.component("gp2-browser", {
         this.refreshAssistantLlmHealth();
     },
     beforeDestroy() {
+        this.clearSessionSavePromptTimer();
         if (this.regionPanSyncTimer) {
             clearTimeout(this.regionPanSyncTimer);
             this.regionPanSyncTimer = null;
@@ -3111,6 +3123,10 @@ export default Vue.component("gp2-browser", {
                 this.workspaceGuideOpen = true;
                 return;
             }
+            if (payload.action === "learnBrowser") {
+                this.learnBrowserOpen = true;
+                return;
+            }
             if (
                 payload.action === "genePrioritization" ||
                 payload.action === "lociPrioritization" ||
@@ -3685,6 +3701,7 @@ export default Vue.component("gp2-browser", {
             this.clearSessionDirty();
         },
         clearSessionDirty() {
+            this.clearSessionSavePromptTimer();
             this.sessionDirty = false;
             this.sessionDirtyKind = this.hasLinkedSessionFile ? "minor" : "unsaved";
             this.sessionSavePromptDismissed = false;
@@ -3710,9 +3727,28 @@ export default Vue.component("gp2-browser", {
             this.sessionDirty = true;
             this.sessionDirtyKind = nextKind;
             this.sessionSavePromptDismissed = false;
+            this.scheduleSessionSavePromptAutoHide();
+        },
+        /** Passive dirty suggestion hides after a few seconds; leave-guard stays until answered. */
+        scheduleSessionSavePromptAutoHide() {
+            this.clearSessionSavePromptTimer();
+            if (this.sessionLeavePendingAction) {
+                return;
+            }
+            this.sessionSavePromptTimer = setTimeout(() => {
+                this.sessionSavePromptTimer = null;
+                this.sessionSavePromptDismissed = true;
+            }, 5000);
+        },
+        clearSessionSavePromptTimer() {
+            if (this.sessionSavePromptTimer) {
+                clearTimeout(this.sessionSavePromptTimer);
+                this.sessionSavePromptTimer = null;
+            }
         },
         dismissSessionSavePrompt() {
             // Cancel a pending leave; otherwise only hide the dirty suggestion.
+            this.clearSessionSavePromptTimer();
             if (this.sessionLeavePendingAction) {
                 this.sessionLeavePendingAction = "";
                 return;
@@ -3734,6 +3770,7 @@ export default Vue.component("gp2-browser", {
                 this.proceedSessionLeave(action);
                 return;
             }
+            this.clearSessionSavePromptTimer();
             this.sessionLeavePendingAction = action;
             this.sessionSavePromptDismissed = false;
         },
