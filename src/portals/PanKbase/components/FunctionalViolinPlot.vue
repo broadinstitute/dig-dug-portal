@@ -112,6 +112,10 @@ export default Vue.component("functional-violin-plot", {
         },
         drawChart() {
             if (!this.data) return;
+            if (this.isDiffExp){
+                this.plotHeight = 350;
+                this.margin.bottom = 100;
+            }
             let plotId = `#${this.plotId}`;
 
             //Clear existing

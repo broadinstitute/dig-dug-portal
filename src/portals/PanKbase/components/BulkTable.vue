@@ -96,14 +96,14 @@
                                     :xField="catField?.key || catFields[0].key"
                                     :xLabel="catField?.label || catFields[0].label"
                                     yField="norm_counts",
-                                    yAxisLabel="Gene expression (CPM)"
+                                    yLabel="Gene expression (CPM)"
                                     :isDiffExp="true"
                                 />
                                 <div v-else class="no-fields">
                                     No categorical fields available for this dataset.
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-6 scatterplot">
                                 <scatterplot
                                     v-if="contFields.length > 0"
                                     :plotData="subtableData[subtableKey(row.item)]"
@@ -155,7 +155,12 @@ import plotUtils from "@/utils/plotUtils";
 import sortUtils from "@/utils/sortUtils";
 import dataConvert from "@/utils/dataConvert";
 
-const BIO_INDEX_HOST = "https://bioindex.pankbase.org";
+import * as biUtils from "@/utils/bioIndexUtils";
+const BIO_INDEX_HOST = biUtils.BIO_INDEX_HOST.indexOf("dev") === -1 
+    ? "https://bioindex.pankbase.org"
+    : "https://bioindex-dev.pankbase.org";
+
+
 export default Vue.component("bulk-table", {
     components: {
         DataDownload,
@@ -413,5 +418,10 @@ button {
 }
 #bulk-table {
     margin-top: 10px;
+}
+</style>
+<style>
+div.scatterplot div.download-chart {
+    display: none !important;
 }
 </style>
