@@ -17,10 +17,11 @@
                                 <div class="upcoming-title">
                                     {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
                                 </div>
-                            </a>
-                            <button>
+                                <button>
                                 <b-icon icon="chevron-right"></b-icon>
                             </button>
+                            </a>
+                            
                         </div>
                     </div>
                 </div>
@@ -449,11 +450,14 @@
 }
 .upcoming-liner {
     background-color: rgb(205 243 213);
+    border-radius: 5px;
+    padding: 2px;
 }
 .upcoming-liner button{
     background-color: inherit !important;
     border: none !important;
     color: black !important;
+    font-weight: bold !important;
 }
 .upcoming-small div{
     font-family: monospace;
@@ -466,11 +470,11 @@
 }
 .upcoming-small div:last-child{
     float: right;
-    margin-right: 50px;
+    margin-right: 25px;
 }
 .upcoming-title {
-    display: inline-block;
     color: black;
     text-align: left;
+    float: left;
 }
 </style>
