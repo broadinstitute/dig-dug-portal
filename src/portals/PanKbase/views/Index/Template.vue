@@ -5,14 +5,36 @@
         <!-- BODY -->
         <div class="pkb-hero">
             <div class="pkb-hero-bg">
+                <div id="upcoming" v-if="$parent.upcoming !== null">
+                    <div><strong>UPCOMING</strong></div>
+                    <div v-for="item in $parent.upcoming" class="upcoming-item">
+                        <div class="upcoming-liner">
+                            <a :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
+                                <div class="upcoming-small">
+                                    <div>in {{ item.daysLeft }} days</div>
+                                    <div>{{ item.prettyDate }}</div>
+                                </div>
+                                <div class="upcoming-title">
+                                    {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
+                                </div>
+                                <button>
+                                <b-icon icon="chevron-right"></b-icon>
+                            </button>
+                            </a>
+                            
+                        </div>
+                    </div>
+                </div>
                 <img
                     src="https://hugeampkpncms.org/sites/default/files/images/pankbase/pankbase_hero_bg.jpg"
                 />
             </div>
             <div class="pbk-hero-title">
+                
                 {{ $parent.content.hero.blurb }}
             </div>
         </div>
+        
 
         <div class="pkb-search">
             <div style="font-weight: bold;">Search Gene</div>
@@ -26,32 +48,6 @@
 
         <div class="pkb-body">
             <donor-snapshot :prepared-dataset="$parent.preparedDataset" />
-            <div class="news f-col" style="flex: 1; gap: 10px">
-                <div class="section-title">News</div>
-                <div class="news-items" v-if="$parent.newsFeed">
-                    <div
-                        class="news-item f-row"
-                        v-for="item in $parent.newsFeed"
-                    >
-                        <div
-                            class="news-thumbnail contain"
-                            v-html="item.field_thumbnail_image"
-                        ></div>
-                        <div class="f-col">
-                            <a
-                                :href="`${$parent.content.news.newsItemUrl}${item.nid}`"
-                                ><div class="">{{ item.title }}</div></a
-                            >
-                            <div class="" v-html="item.body"></div>
-                        </div>
-                    </div>
-                    <a
-                        style="align-self: flex-end"
-                        :href="`${$parent.content.news.newsUrl}`"
-                        >See All News</a
-                    >
-                </div>
-            </div>
             <div class="section">
                 <div>
                     <div class="section-title">
@@ -157,7 +153,6 @@
                     </div>
                 </div>
             </div>
-
             <div class="section" style="gap: 5px; margin: 40px 0 0 0">
                 <div class="partners" style="background: #fbfbfb">
                     <div
@@ -173,6 +168,7 @@
                     {{ $parent.content.partners.title }}
                 </div>
             </div>
+            
 
             <div class="section" style="flex-direction: row">
                 <div class="f-col" style="flex: 1; gap:20px">
@@ -184,6 +180,32 @@
                         </div>
                     </div>
                 </div>
+                <div class="news f-col" style="flex: 1; gap: 10px">
+                <div class="section-title">News</div>
+                <div class="news-items" v-if="$parent.newsFeed">
+                    <div
+                        class="news-item f-row"
+                        v-for="item in $parent.newsFeed"
+                    >
+                        <div
+                            class="news-thumbnail contain"
+                            v-html="item.field_thumbnail_image"
+                        ></div>
+                        <div class="f-col">
+                            <a
+                                :href="`${$parent.content.news.newsItemUrl}${item.nid}`"
+                                ><div class="">{{ item.title }}</div></a
+                            >
+                            <div class="" v-html="item.body"></div>
+                        </div>
+                    </div>
+                    <a
+                        style="align-self: flex-end"
+                        :href="`${$parent.content.news.newsUrl}`"
+                        >See All News</a
+                    >
+                </div>
+            </div>
             </div>
         </div>
         <!-- FOOTER -->
@@ -404,5 +426,55 @@
 }
 .news-thumbnail img {
     mix-blend-mode: darken;
+}
+
+#upcoming {
+    color: rgb(118 118 118);
+    background-color: rgb(217 217 217);
+    border-radius: 10px;
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    z-index: 1;
+    width: 250px;
+    padding: 5px;
+    display: block;
+}
+#upcoming div:first-child{
+    text-align: right;
+}
+.upcoming-item {
+    background-color: rgb(205 243 213);
+    display: block;
+    border-radius: 5px;
+}
+.upcoming-liner {
+    background-color: rgb(205 243 213);
+    border-radius: 5px;
+    padding: 2px;
+}
+.upcoming-liner button{
+    background-color: inherit !important;
+    border: none !important;
+    color: black !important;
+    font-weight: bold !important;
+}
+.upcoming-small div{
+    font-family: monospace;
+    font-size: smaller;
+    display: block;
+    font-weight: bold;
+}
+.upcoming-small div:first-child{
+    float: left;
+}
+.upcoming-small div:last-child{
+    float: right;
+    margin-right: 25px;
+}
+.upcoming-title {
+    color: black;
+    text-align: left;
+    float: left;
 }
 </style>

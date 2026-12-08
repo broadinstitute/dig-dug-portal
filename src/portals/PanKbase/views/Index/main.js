@@ -19,6 +19,9 @@ import "../../assets/pkb-styles.css";
 
 import { pankbaseMixin } from "../../mixins/pankbaseMixin.js";
 import { getPankbaseContent } from "@/portals/PanKbase/utils/content";
+import { BootstrapVue, IconsPlugin } from "bootstrap-vue";
+Vue.use(BootstrapVue);
+Vue.use(IconsPlugin);
 
 new Vue({
     components: {
@@ -30,6 +33,7 @@ new Vue({
 
     data: {
         newsFeed: null,
+        upcoming: null,
         content: {
             hero: {
                 blurb: "A centralized knowledge base of the human pancreas for diabetes research.",
@@ -331,6 +335,20 @@ new Vue({
                         .querySelector("img")?.outerHTML || "";
             });
             this.newsFeed = newsFeed;
+            let upcoming = this.newsFeed.filter(d => !!d.promote_until);
+            let msPerDay = 1000 * 60 * 60 * 24;
+            let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+            // Dates are entered in US Eastern time
+            upcoming.forEach(u => {
+                u.promoTime = Date.parse(u.promote_until);
+                u.timeLeft = u.promoTime - Date.now();
+                u.daysLeft = Math.round(u.timeLeft / msPerDay);
+                u.date = new Date(u.promoTime);
+                u.prettyDate = `${months[u.date.getMonth()]}. ${u.date.getDate()}, ${u.date.getFullYear()}`;
+            });
+            upcoming = upcoming.filter(u => u.timeLeft > 0);
+            console.log(JSON.stringify(upcoming));
+            this.upcoming = upcoming;
         },
     },
 
