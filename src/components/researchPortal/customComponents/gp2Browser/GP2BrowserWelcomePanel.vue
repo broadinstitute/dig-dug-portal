@@ -1,6 +1,21 @@
 <template>
     <div class="vks-welcome" role="region" aria-label="Start a new search">
         <div class="vks-welcome-card">
+            <section
+                v-if="showUserGuide"
+                class="vks-welcome-guide"
+                aria-label="First-visit user guide"
+            >
+                <p class="vks-welcome-guide-title">New here? Start with a quick tour</p>
+                <button
+                    type="button"
+                    class="vks-welcome-guide-getting-around"
+                    @click="onOpenGettingAround"
+                >
+                    Open Getting Around
+                </button>
+            </section>
+
             <form class="vks-welcome-form" @submit.prevent="onSubmit">
                 <h3 class="vks-welcome-form-title">Start a new search</h3>
 
@@ -226,6 +241,10 @@ import {
     applyGwasCeMetadataToSearchFields,
     fetchGwasCeTokenMetadata,
 } from "../kpVariantSifter/variantSifterGwasCeMetadataApi.js";
+import {
+    hasSeenGp2WelcomeGuide,
+    markGp2WelcomeGuideSeen,
+} from "./gp2BrowserVideoTutorials.js";
 
 let welcomeFieldCounter = 0;
 const GENE_LOOKUP_DEBOUNCE_MS = 200;
@@ -312,6 +331,7 @@ export default {
                     comingSoon: true,
                 },
             ],
+            showUserGuide: !hasSeenGp2WelcomeGuide(),
         };
     },
     computed: {
@@ -619,6 +639,11 @@ export default {
             }
             this.$emit("open-feature", { action: card.id });
         },
+        onOpenGettingAround() {
+            markGp2WelcomeGuideSeen();
+            this.showUserGuide = false;
+            this.$emit("open-getting-around");
+        },
         async onSubmit() {
             this.errorMessage = "";
             this.resolvedRegionLabel = "";
@@ -716,6 +741,47 @@ export default {
     border: 1px solid var(--cfde-border, #e6e1d6);
     border-radius: 12px;
     box-shadow: 0 12px 36px rgba(20, 22, 30, 0.1);
+    overflow: hidden;
+}
+
+.vks-welcome-guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--cfde-border, #e6e1d6);
+    background: #52bd88;
+    border-radius: 12px 12px 0 0;
+}
+
+.vks-welcome-guide-title {
+    flex: 1 1 auto;
+    margin: 0;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.vks-welcome-guide-getting-around {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid #ffffff;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #207163;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.vks-welcome-guide-getting-around:hover {
+    color: #ffffff;
+    background: #207163;
+    border-color: #207163;
 }
 
 .vks-welcome-form {

@@ -238,6 +238,8 @@
 </template>
 
 <script>
+import { GP2_VIDEO_TUTORIALS } from "./gp2BrowserVideoTutorials.js";
+
 export default {
     name: "GP2BrowserGettingAround",
     props: {
@@ -248,17 +250,7 @@ export default {
     },
     data() {
         return {
-            videoPlaceholders: [
-                { id: "search", title: "Start a search" },
-                { id: "filters", title: "Filters & sections" },
-                { id: "session", title: "Save / import session" },
-                { id: "actions", title: "Actions & AI" },
-                { id: "zoom", title: "Zoom" },
-                {
-                    id: "prioritize",
-                    title: "Prioritize genes or loci",
-                },
-            ],
+            videoPlaceholders: GP2_VIDEO_TUTORIALS,
         };
     },
 };

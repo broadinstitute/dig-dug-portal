@@ -150,6 +150,7 @@
                     @start-search="onStartSearch"
                     @import-session="openSessionImport"
                     @open-feature="onWelcomeFeatureOpen"
+                    @open-getting-around="workspaceGuideOpen = true"
                     @open-pubmed-hits="onOpenGenePubmedHits"
                 />
                 <GP2BrowserAiAssistantPanel
