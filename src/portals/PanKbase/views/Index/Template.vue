@@ -8,15 +8,18 @@
                 <div id="upcoming" v-if="$parent.upcoming !== null">
                     <div><strong>UPCOMING</strong></div>
                     <div v-for="item in $parent.upcoming" class="upcoming-item">
-                        <a :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
-                            <div class="upcoming-liner">
+                        <div class="upcoming-liner">
+                            <a :href="`${$parent.content.news.newsItemUrl}${item.nid}`">
                                 <div class="upcoming-small">
                                     <div>in {{ item.daysLeft }} days</div>
                                     <div>{{ item.prettyDate }}</div>
                                 </div>
-                                <div class="upcoming-title">{{ item.title }}</div>
-                            </div>
-                        </a>
+                                <div class="upcoming-title">
+                                    {{ item.title.length > 30 ? `${item.title.slice(0,27)}...` : item.title }}
+                                </div>
+                            </a>
+                        </div>
+                        <div class="upcoming-arrow">❯</div>
                     </div>
                 </div>
                 <img
