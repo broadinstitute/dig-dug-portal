@@ -88,7 +88,7 @@
                             <div class="col-md-1"></div>
                         </div>
                         <div class="row subtable-plots">
-                            <div class="col-md-6">
+                            <div class="col-md-6" style="padding:10px">
                                 <functional-violin-plot
                                     v-if="catFields.length > 0"
                                     :data="subtableData[subtableKey(row.item)]"
@@ -97,6 +97,7 @@
                                     :xLabel="catField?.label || catFields[0].label"
                                     yField="norm_counts",
                                     yAxisLabel="Gene expression (CPM)"
+                                    :isDiffExp="true"
                                 />
                                 <div v-else class="no-fields">
                                     No categorical fields available for this dataset.
