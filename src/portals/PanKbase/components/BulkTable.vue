@@ -39,6 +39,9 @@
                 :sort-icon-left="true"
                 :tbody-tr-class="rowClasses"
             >
+                <template #head(expand)="r">
+                    {{ isDefaultComp ? "Gene query" : ""}}
+                </template>
                 <template #cell(gene)="r">
                     <!-- Link to where? -->
                     <a>
@@ -46,7 +49,7 @@
                     </a>
                 </template>
                 <template #cell(expand)="row">
-                    <b-button
+                    <b-button v-if="isDefaultComp"
                         variant="outline-primary"
                         size="sm"
                         @click="showDetails(row, 1)"
@@ -109,7 +112,8 @@ export default Vue.component("bulk-table", {
         "filter",
         "dataset",
         "highlightedGene",
-        "regulationConditions"
+        "regulationConditions",
+        "isDefaultComp"
     ],
     data() {
         return {

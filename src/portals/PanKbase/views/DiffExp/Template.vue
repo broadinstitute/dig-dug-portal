@@ -202,7 +202,8 @@
                                             :config="$parent.tableConfig"
                                             :scatterConfig="$parent.scatterplotConfig"
                                             :highlightedGene="$store.state.selectedGene"
-                                            :regulationConditions="$parent.regulationConditions">
+                                            :regulationConditions="$parent.regulationConditions"
+                                            :isDefaultComp="$parent.isDefaultComp">
                                         </bulk-table>
                                     </div>
                                 </div>
