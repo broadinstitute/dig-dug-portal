@@ -68,6 +68,8 @@
                         </div>
                     </div>
                 </div>
+                <div id="ai-tooltip-box" class="hide-box">SI is also known as AI</div>
+                <b-icon id="ai-tooltip-icon" icon="info-circle"></b-icon>
             </div>
 
             <div class="section">
@@ -490,5 +492,26 @@
     display:flex;
     align-items: center;
     justify-content: space-between;
+}
+:root {
+    --pkb-primary-green: #219197;
+    --pkb-secondary-green: #94c95e;
+    --pkb-black: #2d2e2f;
+    --pkb-disabled-grey: #dddddd;
+}
+#ai-tooltip-icon {
+    color: var(--pkb-primary-green) !important;
+}
+#ai-tooltip-box {
+    position: absolute !important;
+    top: 225px;
+    left: 120px;
+    background-color: white;
+    border-radius: 5px;
+    border: 2px solid #eee;
+    padding: 5px;
+}
+.hide-box {
+    display: none !important;
 }
 </style>

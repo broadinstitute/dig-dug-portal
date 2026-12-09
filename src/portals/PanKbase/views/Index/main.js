@@ -72,7 +72,7 @@ new Vue({
                         },
                         {
                             title: "MCP Server",
-                            body: "Connect AI assistant with PanKbase and explore human pancreas donors, biosamples and genomics & genetics datasets, then analyze them right in the same chat",
+                            body: "Connect <span id='ai-tooltip'>SI </span> assistant with PanKbase and explore human pancreas donors, biosamples and genomics & genetics datasets, then analyze them right in the same chat.",
                             linkLabel: "Learn More",
                             linkUrl: "/mcp-server.html",
                             bgImage: "https://hugeampkpncms.org/sites/default/files/images/pankbase/pkb-landing-mcp-llmgen.png",
@@ -279,7 +279,7 @@ new Vue({
                 newsItemUrl: "/news.html?id=",
             },
         },
-
+        aiTooltipBox: null,
         preparedDataset: null
     },
 
@@ -314,6 +314,26 @@ new Vue({
         this.content.external.rows = extResources;
 
         this.preparedDataset = await loadDonorDataset();
+
+        let aiTooltipIcon = document.getElementById('ai-tooltip-icon');
+        aiTooltipIcon.parentNode.removeChild(aiTooltipIcon);
+        let aiTooltip = document.getElementById('ai-tooltip');
+        aiTooltip.appendChild(aiTooltipIcon);
+
+        this.aiTooltipBox = document.getElementById('ai-tooltip-box')
+        this.aiTooltipBox.parentNode.removeChild(this.aiTooltipBox);
+        aiTooltip.parentNode.appendChild(this.aiTooltipBox);
+        aiTooltip.addEventListener("mouseover", event => {
+            this.aiTooltipBox.classList.remove("hide-box")
+            this.aiTooltipBox.classList.add("show-box");
+            console.log("mouse in");
+        });
+        aiTooltip.addEventListener("mouseout", event => {
+            this.aiTooltipBox.classList.remove("show-box");
+            this.aiTooltipBox.classList.add("hide-box");
+            console.log("mouse out");
+        })
+        
     },
 
     methods: {
