@@ -18,7 +18,11 @@
         </div>
         <template v-else-if="hasPlotSeriesData">
             <div ref="plotStack" class="vks-associations-plot-stack">
-                <div v-if="showGeneScoresSection" class="vks-plot-section">
+                <div
+                    v-if="showGeneScoresSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="gene-scores"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">Gene scores</h3>
                     </header>
@@ -44,7 +48,11 @@
                         @open-pubmed-hits="$emit('open-pubmed-hits', $event)"
                     />
                 </div>
-                <div v-if="showGwasCeAssociationsSection" class="vks-plot-section">
+                <div
+                    v-if="showGwasCeAssociationsSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="associations"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">GWAS-CE associations</h3>
                     </header>
@@ -85,7 +93,11 @@
                         @set-reference-variant="$emit('set-reference-variant', $event)"
                     />
                 </div>
-                <div v-if="showKpAssociationsSection" class="vks-plot-section">
+                <div
+                    v-if="showKpAssociationsSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="associations"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">
                             Associations
@@ -236,7 +248,11 @@
                         />
                     </div>
                 </div>
-                <div v-if="showQtlEvidencesSection" class="vks-plot-section">
+                <div
+                    v-if="showQtlEvidencesSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="qtl-evidences"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">
                             QTL evidences
@@ -409,7 +425,11 @@
                         @update:biosampleLoading="$emit('update:geBiosampleLoading', $event)"
                     />
                 </div>
-                <div v-if="showV2gSection" class="vks-plot-section">
+                <div
+                    v-if="showV2gSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="variant-to-gene-links"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">Gene links</h3>
                     </header>
@@ -432,7 +452,11 @@
                         @update:selectedLinks="$emit('update:v2gSelectedLinks', $event)"
                     />
                 </div>
-                <div v-if="showS2gSection" class="vks-plot-section">
+                <div
+                    v-if="showS2gSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="snp2gene-links"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">SNP 2 gene links</h3>
                     </header>
@@ -459,7 +483,11 @@
                     />
                 </div>
             </div>
-            <div v-if="showGenesSection" class="vks-genes-track-slot">
+            <div
+                v-if="showGenesSection"
+                class="vks-genes-track-slot"
+                data-gp2-download-section="genes"
+            >
                 <div
                     v-if="genesDockPinned"
                     class="vks-genes-track-spacer"
@@ -471,6 +499,7 @@
                     class="vks-genes-track-dock"
                     :class="{ 'is-pinned': genesDockPinned }"
                     :style="genesDockPinned ? genesDockPinnedStyle : null"
+                    data-gp2-download-include="genes"
                 >
                     <div class="gp2-genes-track-dock-actions">
                         <button

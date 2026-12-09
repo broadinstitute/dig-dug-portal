@@ -3,6 +3,7 @@
         <ul
             v-if="methodLegendItems.length"
             class="vks-v2g-method-legend"
+            data-gp2-download-include="legend"
             :aria-label="legendAriaLabel"
         >
             <li

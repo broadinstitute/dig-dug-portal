@@ -38,6 +38,7 @@
                 :gene-options="zoomGeneOptions"
                 :selected-gene-symbol="zoomSelectedGeneSymbol"
                 :data-table-open="dataTableOpen"
+                :download-manager-open="downloadManagerOpen"
                 :ai-assistant-open="aiAssistantOpen"
                 :action-results-count="actionResults.length"
                 :sections="visibleSections"
@@ -47,6 +48,7 @@
                 @update:selectedGeneSymbol="zoomSelectedGeneSymbol = $event || ''"
                 @zoom-to-gene="onZoomToGene"
                 @update:dataTableOpen="dataTableOpen = $event"
+                @toggle-download-manager="downloadManagerOpen = !downloadManagerOpen"
                 @toggle-assistant="aiAssistantOpen = !aiAssistantOpen"
                 @open-section="onOpenSectionDrawer"
                 @toggle-settings="settingsOpen = !settingsOpen"
@@ -68,6 +70,14 @@
         <GP2BrowserLearnPanel
             :open="learnBrowserOpen"
             @close="learnBrowserOpen = false"
+        />
+
+        <GP2BrowserDownloadManager
+            :open="downloadManagerOpen"
+            :visible-section-ids="visibleSectionIds"
+            :section-registry="sections"
+            :snapshot="downloadManagerSnapshot"
+            @close="downloadManagerOpen = false"
         />
 
         <input
@@ -364,6 +374,7 @@ import {
 import GP2BrowserSessionParamBubbles from "./gp2Browser/GP2BrowserSessionParamBubbles.vue";
 import GP2BrowserGettingAround from "./gp2Browser/GP2BrowserGettingAround.vue";
 import GP2BrowserLearnPanel from "./gp2Browser/GP2BrowserLearnPanel.vue";
+import GP2BrowserDownloadManager from "./gp2Browser/GP2BrowserDownloadManager.vue";
 import VariantSifterExportSessionModal from "./kpVariantSifter/VariantSifterExportSessionModal.vue";
 import VariantSifterRegionLoadBubble from "./kpVariantSifter/VariantSifterRegionLoadBubble.vue";
 import {
@@ -857,6 +868,7 @@ export default Vue.component("gp2-browser", {
         GP2BrowserSessionSavePrompt,
         GP2BrowserGettingAround,
         GP2BrowserLearnPanel,
+        GP2BrowserDownloadManager,
         VariantSifterExportSessionModal,
         VariantSifterRegionLoadBubble,
     },
@@ -956,6 +968,7 @@ export default Vue.component("gp2-browser", {
             exportSessionBusy: false,
             workspaceGuideOpen: false,
             learnBrowserOpen: false,
+            downloadManagerOpen: false,
             activeResearchPanelId: null,
             literatureEvidenceState: emptyLiteratureEvidenceState(),
             /** When LE was started from the assistant action, stream step messages there. */
@@ -1066,6 +1079,21 @@ export default Vue.component("gp2-browser", {
         },
         hasWorkspaceSessionContent() {
             return Boolean(this.searchSession) && this.canvasActive;
+        },
+        downloadManagerSnapshot() {
+            const associationRows = applyAssociationsFilters(
+                this.associationsState?.rows || [],
+                this.associationsState?.filtersIndex
+            );
+            return {
+                associationRows,
+                associationsState: this.associationsState,
+                qtlState: this.qtlState,
+                genesState: this.genesState,
+                geneScoresState: this.geneScoresState,
+                v2gState: this.v2gState,
+                s2gState: this.s2gState,
+            };
         },
         literatureEvidenceRegionLabel() {
             if (!this.searchSession) {
