@@ -23,6 +23,16 @@ export const GP2_DOWNLOAD_INCLUDE_OPTIONS = [
     { id: "genes", label: "Genes track" },
     { id: "legend", label: "Legends" },
 ];
+export const GP2_DOWNLOAD_FIGURE_FONT_SIZES = [
+    { id: "small", label: "Small", multiplier: 0.75 },
+    { id: "medium", label: "Medium", multiplier: 1 },
+    { id: "large", label: "Large", multiplier: 1.35 },
+];
+export const GP2_DOWNLOAD_FIGURE_ALIGNS = [
+    { id: "left", label: "Left" },
+    { id: "center", label: "Center" },
+    { id: "right", label: "Right" },
+];
 
 const DOWNLOAD_SECTION_SET = new Set(GP2_DOWNLOAD_SECTION_IDS);
 
@@ -249,17 +259,72 @@ async function canvasToBlob(canvas, format) {
     });
 }
 
-function wrapPngAsSvg(pngDataUrl, width, height, figure = {}) {
+function figureFontMultiplier(fontSizeId) {
+    const match = GP2_DOWNLOAD_FIGURE_FONT_SIZES.find(
+        (entry) => entry.id === fontSizeId
+    );
+    return match?.multiplier || 1;
+}
+
+/**
+ * Caption metrics scaled to the captured bitmap width so title/description
+ * match hi-res html2canvas output (not 1× CSS px on a 2–4× canvas).
+ */
+function captionLayoutForWidth(canvasWidth, fontSizeId = "medium") {
+    const width = Math.max(1, Number(canvasWidth) || 1);
+    // ~900px is a typical on-screen plot width; scale fonts with the bitmap.
+    const scale = Math.max(1, width / 900) * figureFontMultiplier(fontSizeId);
+    const titleSize = Math.max(14, Math.round(16 * scale));
+    const bodySize = Math.max(12, Math.round(14 * scale));
+    const pad = Math.max(16, Math.round(14 * Math.max(1, width / 900)));
+    const lineHeight = Math.round(titleSize * 1.4);
+    return { titleSize, bodySize, pad, lineHeight, scale, width };
+}
+
+function captionTextX(align, pad, width, textWidth) {
+    if (align === "center") {
+        return Math.max(pad, (width - textWidth) / 2);
+    }
+    if (align === "right") {
+        return Math.max(pad, width - pad - textWidth);
+    }
+    return pad;
+}
+
+function wrapPngAsSvg(
+    pngDataUrl,
+    width,
+    height,
+    figure = {},
+    { fontSizeId = "medium", align = "left" } = {}
+) {
     const title = String(figure.name || "").trim();
     const description = String(figure.description || "").trim();
     const captionLines = [title, description].filter(Boolean);
-    const captionHeight = captionLines.length ? 24 + captionLines.length * 20 : 0;
+    if (!captionLines.length) {
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <image x="0" y="0" width="${width}" height="${height}" xlink:href="${pngDataUrl}" />
+</svg>
+`;
+    }
+    const { titleSize, bodySize, pad, lineHeight } = captionLayoutForWidth(
+        width,
+        fontSizeId
+    );
+    const captionHeight = pad * 2 + captionLines.length * lineHeight;
     const totalHeight = height + captionHeight;
+    const anchor =
+        align === "center" ? "middle" : align === "right" ? "end" : "start";
+    const x =
+        align === "center" ? width / 2 : align === "right" ? width - pad : pad;
     const textNodes = captionLines
         .map((line, index) => {
-            const y = height + 22 + index * 20;
-            const weight = index === 0 && title ? "700" : "400";
-            return `<text x="0" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="${weight}" fill="#33363d">${escapeXml(
+            const y = height + pad + index * lineHeight + titleSize;
+            const isTitle = index === 0 && title;
+            const size = isTitle ? titleSize : bodySize;
+            const weight = isTitle ? "700" : "400";
+            return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Helvetica, Arial, sans-serif" font-size="${size}" font-weight="${weight}" fill="#33363d">${escapeXml(
                 line
             )}</text>`;
         })
@@ -281,15 +346,21 @@ function escapeXml(value) {
         .replace(/'/g, "&apos;");
 }
 
-function annotateCanvas(sourceCanvas, figure = {}) {
+function annotateCanvas(
+    sourceCanvas,
+    figure = {},
+    { fontSizeId = "medium", align = "left" } = {}
+) {
     const title = String(figure.name || "").trim();
     const description = String(figure.description || "").trim();
     if (!title && !description) {
         return sourceCanvas;
     }
     const lines = [title, description].filter(Boolean);
-    const pad = 16;
-    const lineHeight = 20;
+    const { titleSize, bodySize, pad, lineHeight } = captionLayoutForWidth(
+        sourceCanvas.width,
+        fontSizeId
+    );
     const captionHeight = pad * 2 + lines.length * lineHeight;
     const out = document.createElement("canvas");
     out.width = sourceCanvas.width;
@@ -301,11 +372,12 @@ function annotateCanvas(sourceCanvas, figure = {}) {
     ctx.fillStyle = "#33363d";
     ctx.textBaseline = "top";
     lines.forEach((line, index) => {
-        ctx.font =
-            index === 0 && title
-                ? "700 14px Helvetica, Arial, sans-serif"
-                : "400 13px Helvetica, Arial, sans-serif";
-        ctx.fillText(line, pad, sourceCanvas.height + pad + index * lineHeight);
+        const isTitle = index === 0 && title;
+        const size = isTitle ? titleSize : bodySize;
+        ctx.font = `${isTitle ? 700 : 400} ${size}px Helvetica, Arial, sans-serif`;
+        const textWidth = ctx.measureText(line).width;
+        const x = captionTextX(align, pad, out.width, textWidth);
+        ctx.fillText(line, x, sourceCanvas.height + pad + index * lineHeight);
     });
     return out;
 }
@@ -482,12 +554,19 @@ export async function downloadGp2BrowserBundle({
     visualizerFormats = ["png"],
     includeGenes = false,
     includeLegend = false,
+    includeFigureDescription = false,
+    figureFontSize = "medium",
+    figureAlign = "left",
     figuresBySection = {},
     snapshot = {},
 } = {}) {
     const zip = new JSZip();
     const dataFolder = zip.folder("data");
     const vizFolder = zip.folder("visualizers");
+    const captionOptions = {
+        fontSizeId: figureFontSize,
+        align: figureAlign,
+    };
 
     for (const sectionId of dataSectionIds) {
         const rows = resolveGp2DownloadSectionRows(sectionId, snapshot);
@@ -513,7 +592,9 @@ export async function downloadGp2BrowserBundle({
     }
 
     for (const sectionId of visualizerSectionIds) {
-        const figure = figuresBySection[sectionId] || {};
+        const figure = includeFigureDescription
+            ? figuresBySection[sectionId] || {}
+            : {};
         const rawCanvas = await captureGp2VisualizerSection(sectionId, {
             includeGenes,
             includeLegend,
@@ -532,12 +613,13 @@ export async function downloadGp2BrowserBundle({
                     pngDataUrl,
                     rawCanvas.width,
                     rawCanvas.height,
-                    figure
+                    figure,
+                    captionOptions
                 );
                 vizFolder.file(`${sectionId}.svg`, svg);
                 continue;
             }
-            const annotated = annotateCanvas(rawCanvas, figure);
+            const annotated = annotateCanvas(rawCanvas, figure, captionOptions);
             const blob = await canvasToBlob(annotated, format);
             vizFolder.file(`${sectionId}.${format === "jpg" ? "jpg" : "png"}`, blob);
         }

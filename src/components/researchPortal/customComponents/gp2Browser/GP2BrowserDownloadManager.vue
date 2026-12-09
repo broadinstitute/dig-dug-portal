@@ -182,7 +182,68 @@
                                 <span>{{ option.label }}</span>
                             </label>
                         </li>
+                        <li v-if="hasFigureCaptionFields">
+                            <label class="gp2-download-check">
+                                <input
+                                    type="checkbox"
+                                    :checked="includeFigureDescription"
+                                    @change="onToggleFigureDescription($event)"
+                                />
+                                <span>Figure description</span>
+                            </label>
+                        </li>
                     </ul>
+                    <div
+                        v-if="hasFigureCaptionFields && includeFigureDescription"
+                        class="gp2-download-caption-options"
+                    >
+                        <div class="gp2-download-caption-row">
+                            <span class="gp2-download-caption-label">Font size</span>
+                            <div
+                                class="gp2-download-choice-group"
+                                role="radiogroup"
+                                aria-label="Figure caption font size"
+                            >
+                                <label
+                                    v-for="size in figureFontSizes"
+                                    :key="`fs-${size.id}`"
+                                    class="gp2-download-choice"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="gp2-download-figure-font"
+                                        :value="size.id"
+                                        :checked="figureFontSize === size.id"
+                                        @change="figureFontSize = size.id"
+                                    />
+                                    <span>{{ size.label }}</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="gp2-download-caption-row">
+                            <span class="gp2-download-caption-label">Alignment</span>
+                            <div
+                                class="gp2-download-choice-group"
+                                role="radiogroup"
+                                aria-label="Figure caption alignment"
+                            >
+                                <label
+                                    v-for="align in figureAligns"
+                                    :key="`fa-${align.id}`"
+                                    class="gp2-download-choice"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="gp2-download-figure-align"
+                                        :value="align.id"
+                                        :checked="figureAlign === align.id"
+                                        @change="figureAlign = align.id"
+                                    />
+                                    <span>{{ align.label }}</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -206,6 +267,8 @@
 <script>
 import {
     GP2_DOWNLOAD_DATA_FORMATS,
+    GP2_DOWNLOAD_FIGURE_ALIGNS,
+    GP2_DOWNLOAD_FIGURE_FONT_SIZES,
     GP2_DOWNLOAD_INCLUDE_OPTIONS,
     GP2_DOWNLOAD_VIZ_FORMATS,
     downloadGp2BrowserBundle,
@@ -244,11 +307,16 @@ export default {
             dataFormats: GP2_DOWNLOAD_DATA_FORMATS,
             vizFormats: GP2_DOWNLOAD_VIZ_FORMATS,
             includeOptions: GP2_DOWNLOAD_INCLUDE_OPTIONS,
+            figureFontSizes: GP2_DOWNLOAD_FIGURE_FONT_SIZES,
+            figureAligns: GP2_DOWNLOAD_FIGURE_ALIGNS,
             dataSelectedIds: [],
             vizSelectedIds: [],
             selectedDataFormats: ["csv"],
             selectedVizFormats: ["png"],
             includeIds: [],
+            includeFigureDescription: true,
+            figureFontSize: "medium",
+            figureAlign: "left",
             figureMeta: {},
             busy: false,
             errorMessage: "",
@@ -260,6 +328,15 @@ export default {
                 this.visibleSectionIds,
                 this.sectionRegistry
             );
+        },
+        hasFigureCaptionFields() {
+            return this.vizSelectedIds.some((id) => {
+                const meta = this.figureMeta[id] || {};
+                return (
+                    Boolean(String(meta.name || "").trim()) ||
+                    Boolean(String(meta.description || "").trim())
+                );
+            });
         },
         canDownload() {
             const hasData =
@@ -281,6 +358,15 @@ export default {
         },
         visibleSectionIds() {
             this.pruneSelections();
+        },
+        hasFigureCaptionFields(hasFields) {
+            if (hasFields && !this.includeIds.includes("figure-description")) {
+                // Keep includeFigureDescription on by default when fields appear.
+                this.includeFigureDescription = true;
+            }
+            if (!hasFields) {
+                this.includeFigureDescription = false;
+            }
         },
     },
     methods: {
@@ -361,6 +447,9 @@ export default {
             }
             this.includeIds = [...next];
         },
+        onToggleFigureDescription(event) {
+            this.includeFigureDescription = Boolean(event?.target?.checked);
+        },
         onFigureField(sectionId, field, value) {
             const prev = this.figureMeta[sectionId] || {
                 name: "",
@@ -394,6 +483,11 @@ export default {
                     visualizerFormats: this.selectedVizFormats,
                     includeGenes: this.includeIds.includes("genes"),
                     includeLegend: this.includeIds.includes("legend"),
+                    includeFigureDescription:
+                        this.hasFigureCaptionFields &&
+                        this.includeFigureDescription,
+                    figureFontSize: this.figureFontSize,
+                    figureAlign: this.figureAlign,
                     figuresBySection,
                     snapshot: this.snapshot,
                 });
@@ -505,6 +599,45 @@ export default {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 10px 16px;
+}
+
+.gp2-download-caption-options {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 8px;
+    background: #faf9f7;
+}
+
+.gp2-download-caption-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.gp2-download-caption-label {
+    flex: 0 0 72px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cfde-ink, #33363d);
+}
+
+.gp2-download-choice-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+
+.gp2-download-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #4a4a4a;
+    cursor: pointer;
 }
 
 .gp2-download-check {
