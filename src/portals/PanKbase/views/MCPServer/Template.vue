@@ -9,11 +9,11 @@
           <div class="mcp-crumbs">
             <a href="https://data.pankbase.org">Data Library</a>
             <span aria-hidden="true">/</span>
-            <span class="mcp-crumb-cur">AI access</span>
+            <span class="mcp-crumb-cur">SI access</span>
           </div>
-          <h1 class="mcp-h1" :style="{ fontSize: m ? '34px' : '48px' }">Use PanKbase with AI assistants</h1>
+          <h1 class="mcp-h1" :style="{ fontSize: m ? '34px' : '48px' }">Use PanKbase with SI assistants</h1>
           <div class="mcp-rule"></div>
-          <p class="mcp-lead" :style="{ fontSize: m ? '16px' : '20px' }">The PanKbase MCP server lets AI assistants search and summarize the Data Library for you.</p>
+          <p class="mcp-lead" :style="{ fontSize: m ? '16px' : '20px' }">The PanKbase MCP server lets SI assistants search and summarize the Data Library for you.</p>
           <div class="mcp-url-wrap">
             <label for="mcp-srv" class="mcp-label">Server URL</label>
             <div class="mcp-url-line">
@@ -32,7 +32,7 @@
         <div class="mcp-inner" :style="{ padding: m ? '0 20px' : '0 40px' }">
           <section id="connect" class="mcp-sec">
             <h2 class="mcp-h2">How to connect</h2>
-            <p class="mcp-lead mcp-lead-sm">Add the server URL above to your AI assistant. Step-by-step setup guides for Claude, ChatGPT and other assistants.</p>
+            <p class="mcp-lead mcp-lead-sm">Add the server URL above to your SI assistant. Step-by-step setup guides for Claude, ChatGPT and other assistants.</p>
             <a class="mcp-btn" href="https://data.pankbase.org/help/general-help/connect-ai-assistant/" target="_blank" rel="noopener noreferrer">Open the setup guide ↗</a>
           </section>
         </div>
