@@ -1,6 +1,10 @@
 <template>
     <div ref="container" class="gp2-qtl-region-plot">
-        <div v-if="showLegend" class="gp2-qtl-region-plot-legend">
+        <div
+            v-if="showLegend"
+            class="gp2-qtl-region-plot-legend"
+            data-gp2-download-include="legend"
+        >
             <span class="vks-legend-item">
                 <span class="plot-legend-triangle plot-legend-triangle--up" aria-hidden="true"></span>
                 <span>Positive effect (&beta; &gt; 0)</span>
@@ -21,6 +25,7 @@
         <div
             v-if="showLegend && isGwasLdColorMode"
             class="gp2-qtl-region-plot-legend gp2-qtl-region-plot-ld-legend"
+            data-gp2-download-include="legend"
         >
             <span class="vks-legend-item">
                 <span class="plot-legend-dot" style="background-color: #82409950"></span>
@@ -51,7 +56,11 @@
                 <span>No data</span>
             </span>
         </div>
-        <div v-if="showLegend" class="gp2-qtl-color-controls">
+        <div
+            v-if="showLegend"
+            class="gp2-qtl-color-controls"
+            data-gp2-download-include="legend"
+        >
             <label class="gp2-qtl-color-mode">
                 <span>Color variants with</span>
                 <select

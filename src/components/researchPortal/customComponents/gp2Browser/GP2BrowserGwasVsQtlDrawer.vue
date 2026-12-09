@@ -1,5 +1,8 @@
 <template>
-    <div class="gp2-gwas-vs-qtl-drawer">
+    <div
+        class="gp2-gwas-vs-qtl-drawer"
+        data-gp2-download-section="gwas-vs-qtl"
+    >
         <p class="vks-ui-intro">
             Compare GWAS and QTL effect sizes and significance for variants that
             appear in both. Points use the Associations and QTL filters currently
@@ -34,7 +37,11 @@
                 selections.
             </div>
             <template v-else>
-                <div class="gp2-gwas-vs-qtl-legend" aria-label="LD color legend">
+                <div
+                    class="gp2-gwas-vs-qtl-legend"
+                    data-gp2-download-include="legend"
+                    aria-label="LD color legend"
+                >
                     <span class="gp2-gwas-vs-qtl-legend-item">
                         <span
                             class="gp2-gwas-vs-qtl-legend-dot"

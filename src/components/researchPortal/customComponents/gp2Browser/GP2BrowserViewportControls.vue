@@ -99,6 +99,17 @@
             </button>
             <button
                 type="button"
+                class="vks-control-btn"
+                :class="{ 'is-active': downloadManagerOpen }"
+                title="Download manager"
+                aria-label="Download manager"
+                :aria-expanded="downloadManagerOpen ? 'true' : 'false'"
+                @click="$emit('toggle-download-manager')"
+            >
+                <b-icon icon="download" aria-hidden="true" />
+            </button>
+            <button
+                type="button"
                 class="vks-control-btn vks-control-btn--assistant"
                 :class="{ 'is-active': aiAssistantOpen }"
                 :title="actionsButtonTitle"
@@ -191,6 +202,10 @@ export default {
             default: "",
         },
         dataTableOpen: {
+            type: Boolean,
+            default: false,
+        },
+        downloadManagerOpen: {
             type: Boolean,
             default: false,
         },

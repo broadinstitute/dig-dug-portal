@@ -1,6 +1,10 @@
 <template>
     <div ref="container" class="vks-association-region-plot">
-        <div v-if="showLegend" class="vks-association-region-plot-legend">
+        <div
+            v-if="showLegend"
+            class="vks-association-region-plot-legend"
+            data-gp2-download-include="legend"
+        >
             <span class="vks-legend-item">
                 <span class="plot-legend-diamond" aria-hidden="true"></span>
                 <span>Reference variant</span>

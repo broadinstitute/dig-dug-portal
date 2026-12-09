@@ -150,6 +150,26 @@
                         </div>
 
                         <div class="gp2-getting-around-item">
+                            <h3 class="gp2-getting-around-label">
+                                <span
+                                    class="gp2-getting-around-icon"
+                                    aria-hidden="true"
+                                    title="Download manager"
+                                >
+                                    <b-icon icon="download" />
+                                </span>
+                                Download
+                            </h3>
+                            <ul class="gp2-getting-around-list">
+                                <li>
+                                    Opens Download manager to export selected section
+                                    data (CSV / TSV / JSON) and visualizers (PNG / JPG /
+                                    SVG) as a zip package.
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="gp2-getting-around-item">
                             <h3 class="gp2-getting-around-label">Actions</h3>
                             <ul class="gp2-getting-around-list">
                                 <li>
