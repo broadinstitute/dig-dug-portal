@@ -214,7 +214,7 @@ new Vue({
                     {
                         title: "Identify quantitative trait loci for a gene",
                         linkLabel: "Explore",
-                        linkUrl: "https://pankgraph.org/result?snpId=rs2402203&leadSnp=rs2402203&geneId=ENSG00000001626&relationship=fine_mapped_eQTL&tissueKey=&dataSource=splicing%3B+GTEx&geneSymbol=CFTR",
+                        linkUrl: "https://pankgraph.org/",
                     },
                     {
                         title: "Catalog of multi-program pancreatic donors",
