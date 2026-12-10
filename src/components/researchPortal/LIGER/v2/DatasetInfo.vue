@@ -249,8 +249,9 @@ export default Vue.component("DatasetInfo", {
                     :key="cellType.key"
                     class="cell-type"
                     :class="{ selected: cellType.selected }"
+                    style="cursor: auto !important;"
                 >
-                    <info-tip
+                    <!-- <info-tip
                         class="cell-type-tip"
                         display="flex"
                         title="Expression"
@@ -258,7 +259,9 @@ export default Vue.component("DatasetInfo", {
                     >
                         <span class="cell-type-label">{{ cellType.label }}</span>
                         <span class="cell-type-value">{{ cellType.expressionText }}</span>
-                    </info-tip>
+                    </info-tip> -->
+                    <span class="cell-type-label" style="text-align: left;">{{ cellType.label }}</span>
+                    <span class="cell-type-value">{{ cellType.expressionText }}</span>
                 </li>
             </ul>
         </section>
