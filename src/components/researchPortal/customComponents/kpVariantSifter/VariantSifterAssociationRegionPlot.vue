@@ -106,6 +106,7 @@ import {
     resolveHandPanFromDrag,
 } from "./variantSifterRegionPan.js";
 import {
+    VKS_DEFAULT_DOT_RADIUS,
     VKS_PLOT_DISPLAY_HEIGHT,
     attachPlotResizeObserver,
     canvasPointerPosition,

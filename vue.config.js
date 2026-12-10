@@ -427,6 +427,11 @@ module.exports = {
                 target: REVEAL_KG_API_TARGET,
                 changeOrigin: true,
             },
+            "/ncbi-eutils": {
+                target: "https://eutils.ncbi.nlm.nih.gov",
+                changeOrigin: true,
+                pathRewrite: { "^/ncbi-eutils": "/entrez/eutils" },
+            },
         },
     },
     configureWebpack: (config) => {

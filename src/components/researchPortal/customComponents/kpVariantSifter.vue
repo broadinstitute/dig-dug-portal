@@ -231,6 +231,14 @@
             @export="onExportSessionConfirm"
         />
 
+        <VariantSifterResearchModal
+            :panel-id="activeResearchPanel"
+            :literature-evidence-state="literatureEvidenceState"
+            :region-label="searchSession && searchSession.regionLabel"
+            @close="activeResearchPanel = null"
+            @find-literature-evidence="onFindLiteratureEvidenceFromPanel"
+        />
+
         <VariantSifterSettingsPanel
             :open="settingsOpen"
             :sections="sections"
@@ -270,6 +278,7 @@ import VariantSifterViewportControls from "./kpVariantSifter/VariantSifterViewpo
 import VariantSifterCanvas from "./kpVariantSifter/VariantSifterCanvas.vue";
 import VariantSifterSectionDrawers from "./kpVariantSifter/VariantSifterSectionDrawers.vue";
 import VariantSifterAiAssistantPanel from "./kpVariantSifter/VariantSifterAiAssistantPanel.vue";
+import VariantSifterResearchModal from "./kpVariantSifter/VariantSifterResearchModal.vue";
 import VariantSifterExportSessionModal from "./kpVariantSifter/VariantSifterExportSessionModal.vue";
 import VariantSifterRegionLoadBubble from "./kpVariantSifter/VariantSifterRegionLoadBubble.vue";
 import VariantSifterSettingsPanel from "./kpVariantSifter/VariantSifterSettingsPanel.vue";
@@ -460,7 +469,19 @@ import {
 import {
     findAssistantAction,
     matchVksAssistantRequest,
+    VKS_LITERATURE_EVIDENCE_ACTION_ID,
+    VKS_SI_DATA_SUMMARY_ACTION_ID,
 } from "./kpVariantSifter/variantSifterAssistantActionCatalog.js";
+import {
+    buildVksLiteratureHighlightTerms,
+    buildVksPubmedHitsSummary,
+    emptyLiteratureEvidenceState,
+    extractVksLiteratureKnowledgeGraph,
+    fetchVksLiteraturePapers,
+    formatLiteraturePapersSummary,
+    formatLiteratureSynthesisSummary,
+    synthesizeVksLiteratureFindings,
+} from "./kpVariantSifter/variantSifterLiteratureEvidence.js";
 import { fetchRecombinationRate } from "./kpVariantSifter/variantSifterPlotShared.js";
 import {
     pickLeadVariantRow,
@@ -613,6 +634,7 @@ export default Vue.component("kp-variant-sifter", {
         VariantSifterCanvas,
         VariantSifterSectionDrawers,
         VariantSifterAiAssistantPanel,
+        VariantSifterResearchModal,
         VariantSifterExportSessionModal,
         VariantSifterRegionLoadBubble,
         VariantSifterSettingsPanel,
@@ -680,6 +702,14 @@ export default Vue.component("kp-variant-sifter", {
             lastS2gRegion: null,
             exportSessionOpen: false,
             exportSessionBusy: false,
+            /** UI stubs until Si / LE data feeding is wired. */
+            siDataSummaryReady: false,
+            /** Structured Si digest once feeding is wired (`qtlByGene`, etc.). */
+            siDataSummaryDigest: null,
+            literatureEvidenceReady: false,
+            literatureEvidenceState: emptyLiteratureEvidenceState(),
+            /** Research modal panel id (`literatureEvidence` | null). */
+            activeResearchPanel: null,
             workspaceGuideOpen: false,
             chromePinned: false,
             headerHeightPx: 53,
@@ -2505,6 +2535,27 @@ export default Vue.component("kp-variant-sifter", {
             }
             if (payload.action === "gettingAround") {
                 this.workspaceGuideOpen = true;
+                return;
+            }
+            if (payload.action === "literatureEvidence") {
+                if (
+                    this.literatureEvidenceState?.loaded &&
+                    !this.literatureEvidenceState?.loading &&
+                    !this.literatureEvidenceState?.synthesizing &&
+                    !this.literatureEvidenceState?.kgLoading
+                ) {
+                    this.activeResearchPanel = "literatureEvidence";
+                    return;
+                }
+                this.activeResearchPanel = "literatureEvidence";
+                this.onExecuteCatalogAction(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+                return;
+            }
+            if (
+                payload.action === "siDataSummary" ||
+                payload.action === "generateSiDataSummary"
+            ) {
+                this.onExecuteCatalogAction(VKS_SI_DATA_SUMMARY_ACTION_ID);
             }
         },
         applyRecentSearch(entry) {
@@ -3556,6 +3607,11 @@ export default Vue.component("kp-variant-sifter", {
             this.s2gState = emptyS2gState();
             this.assistantState = emptyAssistantState();
             this.aiAssistantOpen = false;
+            this.siDataSummaryReady = false;
+            this.siDataSummaryDigest = null;
+            this.literatureEvidenceReady = false;
+            this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.activeResearchPanel = null;
             this.lastAssociationsRegion = null;
             this.lastZoomedAssociationsRegion = null;
             this.zoomAssociationsRequestToken += 1;
@@ -6104,7 +6160,9 @@ export default Vue.component("kp-variant-sifter", {
                 matches.length === 1 &&
                 matches[0].id !== "filter_ge_relevance" &&
                 matches[0].id !== "find_understudied_bottom_line" &&
-                matches[0].id !== "find_genetic_correlations"
+                matches[0].id !== "find_genetic_correlations" &&
+                matches[0].id !== VKS_SI_DATA_SUMMARY_ACTION_ID &&
+                matches[0].id !== VKS_LITERATURE_EVIDENCE_ACTION_ID
             ) {
                 const action = matches[0];
                 this.assistantState = {
@@ -6239,6 +6297,14 @@ export default Vue.component("kp-variant-sifter", {
                     silent,
                     stepId,
                 });
+                return;
+            }
+            if (actionId === VKS_SI_DATA_SUMMARY_ACTION_ID) {
+                await this.runGenerateSiDataSummaryAction({ silent, stepId });
+                return;
+            }
+            if (actionId === VKS_LITERATURE_EVIDENCE_ACTION_ID) {
+                await this.runGenerateLiteratureEvidenceAction({ silent, stepId });
                 return;
             }
             if (actionId !== "filter_ge_relevance") {
@@ -6922,6 +6988,364 @@ export default Vue.component("kp-variant-sifter", {
                     };
                 }
             }
+        },
+        /**
+         * UI stub: Si data summary. Data feeding / model call comes next.
+         * Returns true so Literature evidence can treat stage 1 as complete.
+         */
+        async runGenerateSiDataSummaryAction({ silent = false, stepId } = {}) {
+            if (!this.searchSession) {
+                return false;
+            }
+            const resolvedStepId =
+                stepId || this.researchActionStepId(VKS_SI_DATA_SUMMARY_ACTION_ID);
+            const regionLabel =
+                this.searchSession.regionLabel ||
+                this.searchSession.phenotype?.description ||
+                "this locus";
+            this.markAssistantStepState(resolvedStepId, "running");
+            if (!silent) {
+                this.aiAssistantOpen = true;
+                this.assistantState = {
+                    ...this.assistantState,
+                    activeTab: "request",
+                    executing: true,
+                    executionProgressLabel: "Preparing Si data summary…",
+                    threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                        createAssistantStatusMessage(
+                            `Si data summary for ${regionLabel} — UI ready. Data feeding for the summary will be wired next.`,
+                            { pending: true, isStepResult: true }
+                        ),
+                    ]),
+                };
+            }
+            this.markAssistantStepState(resolvedStepId, "done");
+            this.siDataSummaryReady = true;
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                    threadEntries: replacePendingAssistantEntry(
+                        this.assistantState.threadEntries,
+                        `Si data summary placeholder for ${regionLabel} is ready. We’ll discuss which workspace data feeds the summary next.`
+                    ),
+                };
+            } else if (this.assistantState.executing) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                };
+            }
+            return true;
+        },
+        openLiteratureEvidencePanel() {
+            this.activeResearchPanel = "literatureEvidence";
+        },
+        onFindLiteratureEvidenceFromPanel() {
+            this.openLiteratureEvidencePanel();
+            this.onExecuteCatalogAction(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+        },
+        /**
+         * Literature evidence: Si → PubMed → LLM claims/excerpts/gaps → KG network.
+         * Results live in the LE research panel; Actions only shows progress/status.
+         */
+        async runGenerateLiteratureEvidenceAction({ silent = false, stepId } = {}) {
+            if (!this.searchSession) {
+                return false;
+            }
+            const resolvedStepId =
+                stepId || this.researchActionStepId(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+            const regionLabel =
+                this.searchSession.regionLabel ||
+                this.searchSession.phenotype?.description ||
+                "this locus";
+            const phenotype =
+                this.searchSession.phenotype?.name ||
+                this.searchSession.phenotype ||
+                null;
+            const actionToken = ++this.assistantActionToken;
+            this.markAssistantStepState(resolvedStepId, "running");
+            this.openLiteratureEvidencePanel();
+            this.literatureEvidenceState = {
+                ...emptyLiteratureEvidenceState(),
+                loading: true,
+                aiSupport: true,
+                phenotype: phenotype ? String(phenotype).trim() : null,
+                progressLabel: "Stage 1/4: Si data summary…",
+            };
+            if (!silent) {
+                this.aiAssistantOpen = true;
+                this.assistantState = {
+                    ...this.assistantState,
+                    activeTab: "request",
+                    executing: true,
+                    executionProgressLabel: "Stage 1/4: Si data summary…",
+                    threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                        createAssistantStatusMessage(
+                            `Literature evidence for ${regionLabel}: opening LE panel (Si → PubMed → evidences → network).`,
+                            { pending: true, isStepResult: true }
+                        ),
+                    ]),
+                };
+            }
+
+            const siOk = await this.runGenerateSiDataSummaryAction({
+                silent: true,
+                stepId: this.researchActionStepId(VKS_SI_DATA_SUMMARY_ACTION_ID),
+            });
+            if (actionToken !== this.assistantActionToken) {
+                return false;
+            }
+            if (!siOk) {
+                this.markAssistantStepState(resolvedStepId, "error");
+                this.literatureEvidenceState = {
+                    ...this.literatureEvidenceState,
+                    loading: false,
+                    progressLabel: null,
+                    error: "Si data summary failed",
+                };
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            "Si data summary could not be started, so Literature evidence stopped.",
+                            { isClarify: true }
+                        ),
+                    };
+                }
+                return false;
+            }
+
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executionProgressLabel: "Stage 2/4: Searching PubMed…",
+                };
+            }
+            this.literatureEvidenceState = {
+                ...this.literatureEvidenceState,
+                progressLabel: "Stage 2/4: Searching PubMed…",
+            };
+
+            const associationRows = applyAssociationsFilters(
+                this.associationsState?.rows || [],
+                this.associationsState?.filtersIndex
+            );
+            const genes = Array.isArray(this.genesState?.data)
+                ? this.genesState.data
+                : [];
+
+            let result;
+            try {
+                result = await fetchVksLiteraturePapers({
+                    phenotype,
+                    genes,
+                    associationRows,
+                    siDigest: this.siDataSummaryDigest,
+                    globalEnrichmentState: this.globalEnrichmentState,
+                });
+            } catch (error) {
+                console.warn("Variant Sifter literature evidence failed", error);
+                result = { ok: false, reason: "fetch-error", error };
+            }
+            if (actionToken !== this.assistantActionToken) {
+                return false;
+            }
+
+            if (!result?.ok) {
+                const reason = result?.reason || "fetch-error";
+                const message =
+                    reason === "no-genes"
+                        ? "No locus genes or lead variant available for a PubMed search."
+                        : reason === "no-data"
+                          ? "Phenotype is required for Literature evidence."
+                          : result?.error?.message ||
+                            "PubMed search failed. Try again in a moment.";
+                this.markAssistantStepState(resolvedStepId, "error");
+                this.literatureEvidenceState = {
+                    ...this.literatureEvidenceState,
+                    loading: false,
+                    progressLabel: null,
+                    error: message,
+                };
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            message,
+                            { isClarify: true }
+                        ),
+                    };
+                }
+                return false;
+            }
+
+            const highlightTerms = buildVksLiteratureHighlightTerms({
+                phenotype: result.phenotype,
+                genes: result.genesSearched,
+                variants: result.variantsSearched,
+                tissues: result.tissuesSearched,
+            });
+            const pubmedHits = buildVksPubmedHitsSummary({
+                totalCount: result.totalCount,
+                genes: result.genesSearched,
+                variants: result.variantsSearched,
+            });
+            const paperSummary = formatLiteraturePapersSummary({
+                papers: result.papers,
+                totalCount: result.totalCount,
+                genesSearched: result.genesSearched,
+                tissuesSearched: result.tissuesSearched,
+                query: result.query,
+            });
+            this.literatureEvidenceState = {
+                ...emptyLiteratureEvidenceState(),
+                loaded: true,
+                loading: false,
+                synthesizing: true,
+                aiSupport: true,
+                phenotype: result.phenotype,
+                query: result.query,
+                genesSearched: result.genesSearched || [],
+                variantsSearched: result.variantsSearched || [],
+                tissuesSearched: result.tissuesSearched || [],
+                highlightTerms,
+                pubmedHits,
+                geneReasons: result.geneReasons || [],
+                usedLocusDigest: Boolean(this.siDataSummaryDigest),
+                papers: result.papers || [],
+                totalCount: result.totalCount,
+                progressLabel: "Stage 3/4: Extracting evidences…",
+                error: null,
+            };
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executionProgressLabel: "Stage 3/4: Extracting evidences…",
+                };
+            }
+
+            let synthesis = { ok: false, reason: "llm-error" };
+            try {
+                synthesis = await synthesizeVksLiteratureFindings({
+                    phenotype: result.phenotype,
+                    geneNames: result.genesSearched || [],
+                    papers: result.papers || [],
+                    tissuesSearched: result.tissuesSearched || [],
+                    locusDigest: this.siDataSummaryDigest,
+                });
+            } catch (error) {
+                console.warn("Variant Sifter literature synthesis failed", error);
+                synthesis = { ok: false, reason: "llm-error", error };
+            }
+            if (actionToken !== this.assistantActionToken) {
+                return false;
+            }
+
+            const synthesisError = synthesis?.ok
+                ? null
+                : synthesis?.error?.message ||
+                  "Could not parse LLM evidences from the retrieved abstracts.";
+            const claims = synthesis?.ok ? synthesis.claims || [] : [];
+            const excerpts = synthesis?.ok ? synthesis.excerpts || [] : [];
+            const gaps = synthesis?.ok ? synthesis.gaps || [] : [];
+
+            this.literatureEvidenceState = {
+                ...this.literatureEvidenceState,
+                synthesizing: false,
+                claims,
+                excerpts,
+                gaps,
+                kg: null,
+                kgLoading: Boolean(claims.length),
+                kgError: null,
+                progressLabel: claims.length
+                    ? "Stage 4/4: Building knowledge graph…"
+                    : null,
+                synthesisError,
+            };
+
+            let kg = null;
+            let kgError = null;
+            if (claims.length) {
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executionProgressLabel: "Stage 4/4: Building knowledge graph…",
+                    };
+                }
+                let kgResult = { ok: false, reason: "llm-error" };
+                try {
+                    kgResult = await extractVksLiteratureKnowledgeGraph({
+                        phenotype: result.phenotype,
+                        claims,
+                    });
+                } catch (error) {
+                    console.warn("Variant Sifter literature KG failed", error);
+                    kgResult = { ok: false, reason: "llm-error", error };
+                }
+                if (actionToken !== this.assistantActionToken) {
+                    return false;
+                }
+                if (kgResult?.ok) {
+                    kg = kgResult.kg || null;
+                } else if (kgResult?.reason === "no-claims") {
+                    kgError = null;
+                } else {
+                    kgError =
+                        kgResult?.error?.message ||
+                        "Could not build a knowledge graph from the evidences.";
+                }
+            }
+
+            this.literatureEvidenceState = {
+                ...this.literatureEvidenceState,
+                kg,
+                kgLoading: false,
+                kgError,
+                progressLabel: null,
+            };
+            this.markAssistantStepState(resolvedStepId, "done");
+            this.literatureEvidenceReady = true;
+            this.openLiteratureEvidencePanel();
+
+            const synthSummary = formatLiteratureSynthesisSummary({
+                claims,
+                excerpts,
+                gaps,
+                synthesisError,
+            });
+            const kgSummary = kg
+                ? ` Network: ${kg.nodes?.length || 0} nodes, ${kg.edges?.length || 0} edges.`
+                : kgError
+                  ? ` Network unavailable (${kgError}).`
+                  : "";
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                    threadEntries: replacePendingAssistantEntry(
+                        this.assistantState.threadEntries,
+                        `Literature evidence ready in the LE panel. ${paperSummary} ${synthSummary}${kgSummary}`
+                    ),
+                };
+            } else if (this.assistantState.executing) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                };
+            }
+            return true;
         },
         onOpenCorrelatedPhenotype(phenotype) {
             if (!phenotype?.name || !this.searchSession?.regionLabel) {

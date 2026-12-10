@@ -19,6 +19,20 @@
                 <button type="button" class="gp2-lit-kg-fit" @click="fitToViewport">
                     Fit
                 </button>
+                <ul class="gp2-lit-kg-legend" aria-label="Edge color legend">
+                    <li>
+                        <span class="gp2-lit-kg-legend-swatch is-default" aria-hidden="true" />
+                        Relationship
+                    </li>
+                    <li>
+                        <span class="gp2-lit-kg-legend-swatch is-conflict" aria-hidden="true" />
+                        Conflicting claims
+                    </li>
+                    <li>
+                        <span class="gp2-lit-kg-legend-swatch is-focus" aria-hidden="true" />
+                        Focused
+                    </li>
+                </ul>
             </div>
             <div
                 ref="scroll"
@@ -1021,8 +1035,47 @@ export default {
 
 .gp2-lit-kg-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
+}
+
+.gp2-lit-kg-legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    color: var(--cfde-muted, #6b6b6b);
+}
+
+.gp2-lit-kg-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.gp2-lit-kg-legend-swatch {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    border-top: 2px solid #8a8f98;
+    border-radius: 1px;
+}
+
+.gp2-lit-kg-legend-swatch.is-default {
+    border-top-color: #8a8f98;
+}
+
+.gp2-lit-kg-legend-swatch.is-conflict {
+    border-top-color: #ee3124;
+}
+
+.gp2-lit-kg-legend-swatch.is-focus {
+    border-top-color: #2c5c97;
 }
 
 .gp2-lit-kg-zoom {

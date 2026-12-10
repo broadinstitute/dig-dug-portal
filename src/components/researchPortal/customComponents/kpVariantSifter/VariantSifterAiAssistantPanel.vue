@@ -1069,6 +1069,78 @@ export default {
     opacity: 0.85;
 }
 
+.vks-assistant-literature-list {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow: auto;
+}
+
+.vks-assistant-literature-item {
+    padding: 8px 10px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 6px;
+    background: #faf9f7;
+}
+
+.vks-assistant-literature-link {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--cfde-blue, #2c5c97);
+    text-decoration: none;
+}
+
+.vks-assistant-literature-link:hover {
+    text-decoration: underline;
+}
+
+.vks-assistant-literature-meta {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--cfde-muted, #6b6b6b);
+}
+
+.vks-assistant-literature-synthesis {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.vks-assistant-literature-synth-title {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--cfde-ink, #33363d);
+}
+
+.vks-assistant-literature-synth-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--cfde-ink, #33363d);
+}
+
+.vks-assistant-literature-synth-list.is-gaps {
+    list-style: disc;
+}
+
+.vks-assistant-literature-synth-refs {
+    color: var(--cfde-muted, #6b6b6b);
+    font-weight: 600;
+}
+
 .vks-assistant-phenotype-groups {
     display: flex;
     flex-direction: column;

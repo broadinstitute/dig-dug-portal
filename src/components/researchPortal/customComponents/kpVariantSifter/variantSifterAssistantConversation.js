@@ -36,7 +36,14 @@ export function createAssistantMessage(text, { isClarify = false } = {}) {
 
 export function createAssistantStepMessage(
     text,
-    { isClarify = false, phenotypeGroups = null } = {}
+    {
+        isClarify = false,
+        phenotypeGroups = null,
+        literaturePapers = null,
+        literatureClaims = null,
+        literatureExcerpts = null,
+        literatureGaps = null,
+    } = {}
 ) {
     entryCounter += 1;
     return {
@@ -46,6 +53,12 @@ export function createAssistantStepMessage(
         isStepResult: true,
         isClarify,
         phenotypeGroups: Array.isArray(phenotypeGroups) ? phenotypeGroups : null,
+        literaturePapers: Array.isArray(literaturePapers) ? literaturePapers : null,
+        literatureClaims: Array.isArray(literatureClaims) ? literatureClaims : null,
+        literatureExcerpts: Array.isArray(literatureExcerpts)
+            ? literatureExcerpts
+            : null,
+        literatureGaps: Array.isArray(literatureGaps) ? literatureGaps : null,
     };
 }
 
@@ -67,7 +80,15 @@ export function appendAssistantEntries(entries = [], nextEntries = []) {
 export function replacePendingAssistantEntry(
     entries = [],
     text,
-    { isClarify = false, isStepResult = true, phenotypeGroups = null } = {}
+    {
+        isClarify = false,
+        isStepResult = true,
+        phenotypeGroups = null,
+        literaturePapers = null,
+        literatureClaims = null,
+        literatureExcerpts = null,
+        literatureGaps = null,
+    } = {}
 ) {
     const list = [...entries];
     const last = list[list.length - 1];
@@ -79,11 +100,28 @@ export function replacePendingAssistantEntry(
             isClarify,
             isStepResult: Boolean(last.isStepResult || isStepResult),
             phenotypeGroups: Array.isArray(phenotypeGroups) ? phenotypeGroups : null,
+            literaturePapers: Array.isArray(literaturePapers)
+                ? literaturePapers
+                : null,
+            literatureClaims: Array.isArray(literatureClaims)
+                ? literatureClaims
+                : null,
+            literatureExcerpts: Array.isArray(literatureExcerpts)
+                ? literatureExcerpts
+                : null,
+            literatureGaps: Array.isArray(literatureGaps) ? literatureGaps : null,
         };
         return list;
     }
     return appendAssistantEntries(list, [
-        createAssistantStepMessage(text, { isClarify, phenotypeGroups }),
+        createAssistantStepMessage(text, {
+            isClarify,
+            phenotypeGroups,
+            literaturePapers,
+            literatureClaims,
+            literatureExcerpts,
+            literatureGaps,
+        }),
     ]);
 }
 

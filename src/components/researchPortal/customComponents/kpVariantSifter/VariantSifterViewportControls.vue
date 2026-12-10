@@ -1,59 +1,84 @@
 <template>
     <div class="vks-viewport-controls" role="toolbar" aria-label="Canvas controls">
-        <div class="vks-zoom-group">
-            <label class="vks-zoom-label" :for="zoomInputId">Region zoom</label>
-            <div class="vks-zoom-slider-slot">
-                <div
-                    class="vks-zoom-slider-shell"
-                    :class="{
-                        'is-zoom-out-limit': zoomOutDisabled,
-                        'is-zoom-out-active': localSlider < 0,
-                        'is-zoom-in-active': localSlider > 0,
-                        'is-raw-data-zoom': rawDataZoom,
-                        'is-dragging': isDragging,
-                    }"
-                >
-                    <div class="vks-zoom-slider-track" aria-hidden="true">
-                        <div
-                            class="vks-zoom-slider-fill vks-zoom-slider-fill--out"
-                            :style="zoomOutFillStyle"
-                        ></div>
-                        <div
-                            class="vks-zoom-slider-fill vks-zoom-slider-fill--in"
-                            :style="zoomInFillStyle"
-                        ></div>
-                    </div>
-                    <input
-                        :id="zoomInputId"
-                        v-model.number="localSlider"
-                        type="range"
-                        class="vks-zoom-slider"
-                        :min="sliderMin"
-                        :max="sliderMax"
-                        :step="1"
-                        :aria-valuetext="zoomHandleLabel"
-                        aria-label="Region zoom"
-                        @pointerdown="onZoomPointerDown"
-                        @input="onZoomInput"
-                        @change="onZoomCommit"
-                    />
+        <div
+            class="vks-zoom-group"
+            ref="zoomGroup"
+            @mouseenter="onZoomGroupEnter"
+            @mouseleave="onZoomGroupLeave"
+        >
+            <button
+                type="button"
+                class="vks-control-btn"
+                :class="{ 'is-active': zoomPanelOpen || isZoomed }"
+                title="Zoom"
+                aria-label="Zoom"
+                :aria-expanded="zoomPanelOpen ? 'true' : 'false'"
+                :aria-controls="zoomPanelId"
+                @click="toggleZoomPanel"
+            >
+                <b-icon icon="zoom-in" aria-hidden="true" />
+            </button>
+            <div
+                v-if="zoomPanelOpen"
+                :id="zoomPanelId"
+                class="vks-zoom-panel"
+                role="dialog"
+                aria-label="Region zoom"
+            >
+                <span class="vks-zoom-panel-label">Region zoom</span>
+                <div class="vks-zoom-slider-slot">
                     <div
-                        class="vks-zoom-slider-thumb"
-                        :style="thumbStyle"
-                        aria-hidden="true"
+                        class="vks-zoom-slider-shell"
+                        :class="{
+                            'is-zoom-out-limit': zoomOutDisabled,
+                            'is-zoom-out-active': localSlider < 0,
+                            'is-zoom-in-active': localSlider > 0,
+                            'is-raw-data-zoom': rawDataZoom,
+                            'is-dragging': isDragging,
+                        }"
                     >
-                        {{ zoomHandleLabel }}
+                        <div class="vks-zoom-slider-track" aria-hidden="true">
+                            <div
+                                class="vks-zoom-slider-fill vks-zoom-slider-fill--out"
+                                :style="zoomOutFillStyle"
+                            ></div>
+                            <div
+                                class="vks-zoom-slider-fill vks-zoom-slider-fill--in"
+                                :style="zoomInFillStyle"
+                            ></div>
+                        </div>
+                        <input
+                            :id="zoomInputId"
+                            v-model.number="localSlider"
+                            type="range"
+                            class="vks-zoom-slider"
+                            :min="sliderMin"
+                            :max="sliderMax"
+                            :step="1"
+                            :aria-valuetext="zoomHandleLabel"
+                            aria-label="Region zoom"
+                            @pointerdown="onZoomPointerDown"
+                            @input="onZoomInput"
+                            @change="onZoomCommit"
+                        />
+                        <div
+                            class="vks-zoom-slider-thumb"
+                            :style="thumbStyle"
+                            aria-hidden="true"
+                        >
+                            {{ zoomHandleLabel }}
+                        </div>
+                        <button
+                            v-if="showZoomZeroReset"
+                            type="button"
+                            class="vks-zoom-zero-reset"
+                            :style="zoomZeroResetStyle"
+                            title="Reset zoom to 0"
+                            aria-label="Reset zoom to 0"
+                            @pointerdown.stop.prevent
+                            @click.stop.prevent="onZoomZeroReset"
+                        ></button>
                     </div>
-                    <button
-                        v-if="showZoomZeroReset"
-                        type="button"
-                        class="vks-zoom-zero-reset"
-                        :style="zoomZeroResetStyle"
-                        title="Reset zoom to 0"
-                        aria-label="Reset zoom to 0"
-                        @pointerdown.stop.prevent
-                        @click.stop.prevent="onZoomZeroReset"
-                    ></button>
                 </div>
             </div>
         </div>
@@ -122,6 +147,7 @@ import { formatRegionWidthLabel } from "./variantSifterRegionPan.js";
 import VariantSifterSectionsMenu from "./VariantSifterSectionsMenu.vue";
 
 let zoomInputCounter = 0;
+const ZOOM_PANEL_LEAVE_MS = 160;
 
 export default {
     name: "VariantSifterViewportControls",
@@ -194,11 +220,18 @@ export default {
         zoomInputCounter += 1;
         return {
             zoomInputId: `vks-zoom-${zoomInputCounter}`,
+            zoomPanelId: `vks-zoom-panel-${zoomInputCounter}`,
             localSlider: sliderValueFromZoom(this.regionZoom, this.regionZoomOut),
             isDragging: false,
+            zoomPanelOpen: false,
+            zoomPanelPinned: false,
+            zoomLeaveTimer: null,
         };
     },
     computed: {
+        isZoomed() {
+            return Math.round(Number(this.localSlider) || 0) !== 0;
+        },
         allowedZoomOutMagnitude() {
             if (this.zoomOutDisabled) {
                 return 0;
@@ -228,7 +261,7 @@ export default {
             return formatRegionWidthLabel(this.viewRegionWidthBp);
         },
         showZoomZeroReset() {
-            return Math.round(Number(this.localSlider) || 0) !== 0;
+            return this.isZoomed;
         },
         zoomZeroCenterPercent() {
             const range = this.sliderMax - this.sliderMin;
@@ -290,10 +323,73 @@ export default {
             }
         },
     },
+    mounted() {
+        document.addEventListener("mousedown", this.onDocumentMouseDown, true);
+        document.addEventListener("keydown", this.onDocumentKeyDown, true);
+    },
     beforeDestroy() {
+        this.clearZoomLeaveTimer();
         this.endZoomDragListeners();
+        document.removeEventListener("mousedown", this.onDocumentMouseDown, true);
+        document.removeEventListener("keydown", this.onDocumentKeyDown, true);
     },
     methods: {
+        clearZoomLeaveTimer() {
+            if (this.zoomLeaveTimer != null) {
+                clearTimeout(this.zoomLeaveTimer);
+                this.zoomLeaveTimer = null;
+            }
+        },
+        openZoomPanel({ pinned = false } = {}) {
+            this.clearZoomLeaveTimer();
+            this.zoomPanelOpen = true;
+            if (pinned) {
+                this.zoomPanelPinned = true;
+            }
+        },
+        closeZoomPanel() {
+            this.clearZoomLeaveTimer();
+            this.zoomPanelOpen = false;
+            this.zoomPanelPinned = false;
+        },
+        toggleZoomPanel() {
+            if (this.zoomPanelOpen && this.zoomPanelPinned) {
+                this.closeZoomPanel();
+                return;
+            }
+            this.openZoomPanel({ pinned: true });
+        },
+        onZoomGroupEnter() {
+            this.clearZoomLeaveTimer();
+            this.openZoomPanel();
+        },
+        onZoomGroupLeave() {
+            if (this.zoomPanelPinned || this.isDragging) {
+                return;
+            }
+            this.clearZoomLeaveTimer();
+            this.zoomLeaveTimer = setTimeout(() => {
+                this.zoomLeaveTimer = null;
+                if (!this.zoomPanelPinned && !this.isDragging) {
+                    this.zoomPanelOpen = false;
+                }
+            }, ZOOM_PANEL_LEAVE_MS);
+        },
+        onDocumentMouseDown(event) {
+            if (!this.zoomPanelOpen) {
+                return;
+            }
+            const root = this.$refs.zoomGroup;
+            if (root && event.target && root.contains(event.target)) {
+                return;
+            }
+            this.closeZoomPanel();
+        },
+        onDocumentKeyDown(event) {
+            if (event.key === "Escape" && this.zoomPanelOpen) {
+                this.closeZoomPanel();
+            }
+        },
         clampLocalSlider(value, { snap = false } = {}) {
             const raw = snap
                 ? snapZoomSliderValue(value)
@@ -307,6 +403,7 @@ export default {
         },
         onZoomPointerDown() {
             this.isDragging = true;
+            this.openZoomPanel({ pinned: true });
             window.addEventListener("pointerup", this.onZoomPointerUp);
             window.addEventListener("pointercancel", this.onZoomPointerUp);
         },
@@ -362,6 +459,7 @@ export default {
 }
 
 .vks-zoom-group {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -369,16 +467,36 @@ export default {
     border-right: 1px solid var(--cfde-border, #e6e1d6);
 }
 
-.vks-zoom-label {
+.vks-zoom-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 40;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    min-width: 220px;
+    padding: 12px 14px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 8px 24px rgba(20, 22, 30, 0.16);
+}
+
+.vks-zoom-panel-label {
     margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--cfde-muted, #6b6b6b);
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cfde-ink, #33363d);
+    white-space: nowrap;
 }
 
 .vks-zoom-slider-slot {
     position: relative;
-    width: 148px;
+    width: 168px;
     height: 28px;
     flex-shrink: 0;
 }
@@ -388,7 +506,7 @@ export default {
     left: 0;
     top: 50%;
     z-index: 2;
-    width: 148px;
+    width: 168px;
     height: 28px;
     display: flex;
     align-items: center;

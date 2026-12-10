@@ -22,21 +22,23 @@
                     <h3 class="vks-workspace-guide-label">Header menus</h3>
                     <ul class="vks-workspace-guide-list">
                         <li>
-                            <strong>Search</strong> — reset the current locus search and return to the
-                            start screen.
+                            <strong>Session</strong> — new / import / export session, HTML report, and recent
+                            searches.
                         </li>
                         <li>
-                            <strong>Import / Export</strong> — save or restore a full session, or download the
-                            variant data table.
+                            <strong>Tools</strong> —
+                            <strong>Literature evidence</strong> (runs Si data summary first) and
+                            <strong>Si data summary</strong> for the active locus.
                         </li>
                         <li>
                             <strong>Help → Getting Around</strong> — reopen this guide after closing it.
                         </li>
                         <li>
                             On the right of the header:
-                            <strong>Region zoom</strong> expands or focuses the plotted interval;
+                            the <strong>Zoom</strong> icon opens the region zoom slider;
                             the <strong>table</strong> button opens the variant data table; the
-                            <strong>Actions</strong> button opens guided filtering tools.
+                            <strong>Actions</strong> button opens guided tools (including Si summary and
+                            Literature evidence).
                         </li>
                     </ul>
                 </div>
