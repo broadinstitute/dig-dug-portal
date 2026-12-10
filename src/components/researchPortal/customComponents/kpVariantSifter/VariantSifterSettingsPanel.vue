@@ -81,7 +81,7 @@
                         <h3 class="vks-ui-section-title">Show / Hide sections</h3>
                         <p class="vks-ui-hint">
                             Uncheck a section to hide it on the workspace and from the
-                            section drawer tabs. Associations and nested tracks stay in
+                            Sections menu. Associations and nested tracks stay in
                             sync with these checkboxes.
                         </p>
                         <ul class="vks-settings-section-list">
@@ -114,9 +114,9 @@
                         <h3 class="vks-ui-section-title">Region zoom</h3>
                         <p class="vks-ui-hint">
                             Association data is downsampled on initial load to keep memory
-                            and rendering lightweight. When enabled, zooming in to 100%
-                            refetches full association data for the zoomed-in viewing
-                            region.
+                            and rendering lightweight. When enabled, zooming in to a
+                            viewing window of 100 kb or smaller refetches full association
+                            data for that region (max zoom 10 kb).
                         </p>
                         <label class="vks-settings-suggest-label">
                             <input

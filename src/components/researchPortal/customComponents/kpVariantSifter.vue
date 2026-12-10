@@ -32,16 +32,24 @@
                 class="vks-header-controls"
                 :region-zoom="regionZoom"
                 :region-zoom-out="regionZoomOut"
-                :zoom-out-at-limit="zoomOutAtLimit"
+                :zoom-out-disabled="zoomOutDisabled"
+                :max-region-zoom-out="maxRegionZoomOut"
+                :view-region-width-bp="viewRegionWidthBp"
+                :raw-data-zoom="isRawDataZoomView"
                 :region-view-area="regionViewArea"
                 :data-table-open="dataTableOpen"
+                :download-manager-open="downloadManagerOpen"
                 :ai-assistant-open="aiAssistantOpen"
                 :settings-open="settingsOpen"
+                :sections="visibleSections"
+                :open-drawer-id="openDrawerId"
                 @update:regionZoom="onRegionZoomUpdate"
                 @update:regionZoomOut="onRegionZoomOutUpdate"
                 @zoom-slider-commit="onRegionZoomSliderCommit"
                 @update:dataTableOpen="dataTableOpen = $event"
+                @toggle-download-manager="downloadManagerOpen = !downloadManagerOpen"
                 @toggle-assistant="aiAssistantOpen = !aiAssistantOpen"
+                @open-section="onOpenSectionDrawer"
                 @toggle-settings="settingsOpen = !settingsOpen"
             />
         </header>
@@ -150,67 +158,64 @@
                     @open-correlated-phenotype="onOpenCorrelatedPhenotype"
                 />
             </div>
-            <div v-if="canvasActive" class="vks-drawer-rail-slot">
-                <VariantSifterSectionDrawers
-                    :sections="visibleSections"
-                    :open-drawer-id="openDrawerId"
-                    :search-session="searchSession"
-                    :project-id="projectId"
-                    :associations-state="associationsState"
-                    :plot-overlays-state="plotOverlaysState"
-                    :plot-markers="plotMarkersState"
-                    :credible-sets-state="credibleSetsState"
-                    :credible-set-pill-colors="credibleSetPillColors"
-                    :genes-state="genesState"
-                    :global-enrichment-state="globalEnrichmentState"
-                    :v2g-state="v2gState"
-                    :s2g-state="s2gState"
-                    :mapping-state="mappingState"
-                    :workspace-mapping-filter="workspaceMappingFilter"
-                    :view-region="viewRegion"
-                    :utils="utilsBox"
-                    :region-load-progress-active="regionLoadProgress.active"
-                    :rail-pinned="chromePinned"
-                    :rail-pin-style="pinnedChromeStyle.drawer"
-                    @toggle-drawer="onToggleDrawer"
-                    @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
-                    @toggle-star-variant="onToggleStarVariant"
-                    @set-reference-variant="onSetReferenceVariant"
-                    @toggle-association-ancestry="onToggleAssociationAncestry"
-                    @add-credible-set="onAddCredibleSet"
-                    @remove-credible-set="onRemoveCredibleSet"
-                    @update:credibleSetsPanelFilters="onCredibleSetsPanelFiltersUpdate"
-                    @update:genesSelectedTypes="onGenesSelectedTypesUpdate"
-                    @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
-                    @update:geEnabledMutedAnnotationTissues="
-                        onGeEnabledMutedAnnotationTissuesUpdate
-                    "
-                    @update:geDisabledAnnotationTissues="
-                        onGeDisabledAnnotationTissuesUpdate
-                    "
-                    @update:geSelectedAnnotations="onGeSelectedAnnotationsUpdate"
-                    @update:geTissueTrackSort="onGeTissueTrackSortUpdate"
-                    @update:geTrackPValueMax="onGeTrackPValueMaxUpdate"
-                    @update:geSelectedMethods="onGeSelectedMethodsUpdate"
-                    @update:geSelectedSources="onGeSelectedSourcesUpdate"
-                    @update:mappingState="onMappingStateUpdate"
-                    @update:workspaceFilterActive="onWorkspaceFilterActiveUpdate"
-                    @remove-mapping-category="onRemoveMappingCategory"
-                    @update:v2gSelectedTissues="onV2gSelectedTissuesUpdate"
-                    @update:v2gDeselectedMethods="onV2gDeselectedMethodsUpdate"
-                    @update:v2gDeselectedGenes="onV2gDeselectedGenesUpdate"
-                    @update:v2gDeselectedTissues="onV2gDeselectedTissuesUpdate"
-                    @update:v2gDeselectedBiosamples="onV2gDeselectedBiosamplesUpdate"
-                    @update:v2gSelectedLinks="onV2gSelectedLinksUpdate"
-                    @update:v2gViewMode="onV2gViewModeUpdate"
-                    @load-s2g="onS2gLoad"
-                    @clear-s2g="onS2gClear"
-                    @update:s2gDeselectedMethods="onS2gDeselectedMethodsUpdate"
-                    @update:s2gDeselectedGenes="onS2gDeselectedGenesUpdate"
-                    @update:s2gSelectedLinks="onS2gSelectedLinksUpdate"
-                />
-            </div>
         </div>
+
+        <VariantSifterSectionDrawers
+            :sections="visibleSections"
+            :open-drawer-id="openDrawerId"
+            :search-session="searchSession"
+            :project-id="projectId"
+            :associations-state="associationsState"
+            :plot-overlays-state="plotOverlaysState"
+            :plot-markers="plotMarkersState"
+            :credible-sets-state="credibleSetsState"
+            :credible-set-pill-colors="credibleSetPillColors"
+            :genes-state="genesState"
+            :global-enrichment-state="globalEnrichmentState"
+            :v2g-state="v2gState"
+            :s2g-state="s2gState"
+            :mapping-state="mappingState"
+            :workspace-mapping-filter="workspaceMappingFilter"
+            :view-region="viewRegion"
+            :utils="utilsBox"
+            :region-load-progress-active="regionLoadProgress.active"
+            @close="onCloseSectionPanel"
+            @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
+            @toggle-star-variant="onToggleStarVariant"
+            @set-reference-variant="onSetReferenceVariant"
+            @toggle-association-ancestry="onToggleAssociationAncestry"
+            @add-credible-set="onAddCredibleSet"
+            @remove-credible-set="onRemoveCredibleSet"
+            @update:credibleSetsPanelFilters="onCredibleSetsPanelFiltersUpdate"
+            @update:genesSelectedTypes="onGenesSelectedTypesUpdate"
+            @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
+            @update:geEnabledMutedAnnotationTissues="
+                onGeEnabledMutedAnnotationTissuesUpdate
+            "
+            @update:geDisabledAnnotationTissues="
+                onGeDisabledAnnotationTissuesUpdate
+            "
+            @update:geSelectedAnnotations="onGeSelectedAnnotationsUpdate"
+            @update:geTissueTrackSort="onGeTissueTrackSortUpdate"
+            @update:geTrackPValueMax="onGeTrackPValueMaxUpdate"
+            @update:geSelectedMethods="onGeSelectedMethodsUpdate"
+            @update:geSelectedSources="onGeSelectedSourcesUpdate"
+            @update:mappingState="onMappingStateUpdate"
+            @update:workspaceFilterActive="onWorkspaceFilterActiveUpdate"
+            @remove-mapping-category="onRemoveMappingCategory"
+            @update:v2gSelectedTissues="onV2gSelectedTissuesUpdate"
+            @update:v2gDeselectedMethods="onV2gDeselectedMethodsUpdate"
+            @update:v2gDeselectedGenes="onV2gDeselectedGenesUpdate"
+            @update:v2gDeselectedTissues="onV2gDeselectedTissuesUpdate"
+            @update:v2gDeselectedBiosamples="onV2gDeselectedBiosamplesUpdate"
+            @update:v2gSelectedLinks="onV2gSelectedLinksUpdate"
+            @update:v2gViewMode="onV2gViewModeUpdate"
+            @load-s2g="onS2gLoad"
+            @clear-s2g="onS2gClear"
+            @update:s2gDeselectedMethods="onS2gDeselectedMethodsUpdate"
+            @update:s2gDeselectedGenes="onS2gDeselectedGenesUpdate"
+            @update:s2gSelectedLinks="onS2gSelectedLinksUpdate"
+        />
 
         <VariantSifterRegionLoadBubble
             :progress="regionLoadProgress"
@@ -243,6 +248,14 @@
             @update:suggestActionsAfterUserAction="onSuggestActionsAfterUserActionUpdate"
             @update:refetchAssociationsOnZoom="onRefetchAssociationsOnZoomUpdate"
         />
+
+        <VariantSifterDownloadManager
+            :open="downloadManagerOpen"
+            :visible-section-ids="visibleSectionIds"
+            :section-registry="sections"
+            :snapshot="downloadManagerSnapshot"
+            @close="downloadManagerOpen = false"
+        />
     </div>
 </template>
 
@@ -260,6 +273,7 @@ import VariantSifterAiAssistantPanel from "./kpVariantSifter/VariantSifterAiAssi
 import VariantSifterExportSessionModal from "./kpVariantSifter/VariantSifterExportSessionModal.vue";
 import VariantSifterRegionLoadBubble from "./kpVariantSifter/VariantSifterRegionLoadBubble.vue";
 import VariantSifterSettingsPanel from "./kpVariantSifter/VariantSifterSettingsPanel.vue";
+import VariantSifterDownloadManager from "./kpVariantSifter/VariantSifterDownloadManager.vue";
 import { VARIANT_SIFTER_SECTIONS } from "./kpVariantSifter/variantSifterSections.js";
 import {
     defaultVisibleSectionIds,
@@ -303,6 +317,8 @@ import {
 import {
     clampRegionZoom,
     clampRegionViewArea,
+    maxRegionZoomForRegionWidth,
+    shouldRefetchFullAssociationsForViewWidth,
     sliderValueFromZoom,
     zoomFromSliderValue,
     VKS_REGION_ZOOM_SLIDER_MAX,
@@ -312,17 +328,19 @@ import {
     cloneGenomicRegion,
     computeActiveRegion,
     computeFetchGaps,
+    computeRegionWidth,
     computeViewRegion,
     clampRegionViewportForDataLimit,
     filterAssociationRowsInRegion,
     filterGenesInRegion,
     genomicRegionsEqual,
-    isRegionZoomOutBlocked,
+    computeMaxRegionZoomOutForDataWidth,
     mergeAssociationRowsByVariantAndAncestry,
     mergeGenesByName,
     mergeRecombData,
     resolveActiveDataRegion,
-    resolveZoomOutLimitRegion,
+    expandRegionToWidth,
+    VKS_MAX_ACTIVE_REGION_WIDTH_BP,
     trimRecombData,
     unionGenomicRegions,
     activeRegionTrimmedMessage,
@@ -501,6 +519,7 @@ function emptyAssociationsState() {
         error: null,
         ldError: null,
         rows: [],
+        totalRawCount: 0,
         index: null,
         query: null,
         filtersIndex: createFiltersIndex(),
@@ -597,6 +616,7 @@ export default Vue.component("kp-variant-sifter", {
         VariantSifterExportSessionModal,
         VariantSifterRegionLoadBubble,
         VariantSifterSettingsPanel,
+        VariantSifterDownloadManager,
     },
     data() {
         return {
@@ -605,6 +625,7 @@ export default Vue.component("kp-variant-sifter", {
             suggestActionsAfterUserAction: false,
             refetchAssociationsOnZoom: true,
             settingsOpen: false,
+            downloadManagerOpen: false,
             canvasActive: false,
             welcomeOpen: true,
             searchSession: null,
@@ -694,6 +715,30 @@ export default Vue.component("kp-variant-sifter", {
                 isSectionVisible(this.visibleSectionIds, section.id)
             );
         },
+        downloadManagerSnapshot() {
+            const associationRows = applyAssociationsFilters(
+                this.associationsState?.rows || [],
+                this.associationsState?.filtersIndex
+            );
+            return {
+                associationRows,
+                associationsState: this.associationsState,
+                credibleSetsState: this.credibleSetsState,
+                globalEnrichmentState: this.globalEnrichmentState,
+                genesState: this.genesState,
+                v2gState: this.v2gState,
+                s2gState: this.s2gState,
+                searchSession: this.searchSession,
+                region: this.searchSession?.region || null,
+                regionZoom: this.regionZoom,
+                regionZoomOut: this.regionZoomOut,
+                regionViewArea: this.regionViewArea,
+                regionShiftBp: this.regionShiftBp,
+                plotOverlaysState: this.plotOverlaysState,
+                plotMarkersState: this.plotMarkersState,
+                visibleRegion: this.viewRegion || null,
+            };
+        },
         exportSessionDefaultFilename() {
             if (!this.searchSession) {
                 return "vks-session-export.json";
@@ -768,19 +813,33 @@ export default Vue.component("kp-variant-sifter", {
             if (!this.searchSession?.region) {
                 return null;
             }
-            return resolveZoomOutLimitRegion(
+            // Zoom-out may expand the active locus up to the searchable max width.
+            return expandRegionToWidth(
                 this.searchSession.region,
-                this.searchSession.regionExpandBp
+                VKS_MAX_ACTIVE_REGION_WIDTH_BP
             );
         },
-        zoomOutAtLimit() {
+        /** Search locus already at the max searchable width — no zoom-out direction. */
+        zoomOutDisabled() {
             if (!this.searchSession?.region) {
                 return true;
             }
-            return isRegionZoomOutBlocked(
+            return (
+                computeRegionWidth(this.searchSession.region) >=
+                VKS_MAX_ACTIVE_REGION_WIDTH_BP
+            );
+        },
+        /**
+         * Largest zoom-out slider magnitude (0–100) that stays within the data
+         * width cap. 0 when zoom-out is disabled.
+         */
+        maxRegionZoomOut() {
+            if (this.zoomOutDisabled || !this.searchSession?.region) {
+                return 0;
+            }
+            return computeMaxRegionZoomOutForDataWidth(
                 this.searchSession.region,
                 this.regionShiftBp,
-                this.regionZoomOut,
                 this.zoomOutLimitRegion
             );
         },
@@ -795,6 +854,15 @@ export default Vue.component("kp-variant-sifter", {
                 this.regionViewArea,
                 this.regionZoomOut,
                 this.zoomOutLimitRegion
+            );
+        },
+        viewRegionWidthBp() {
+            return computeRegionWidth(this.viewRegion);
+        },
+        isRawDataZoomView() {
+            return (
+                this.regionZoom > 0 &&
+                shouldRefetchFullAssociationsForViewWidth(this.viewRegionWidthBp)
             );
         },
         credibleSetDotColors() {
@@ -858,22 +926,23 @@ export default Vue.component("kp-variant-sifter", {
         async fetchFormattedGwasCeAssociationRows(
             session,
             region = null,
-            { downsample = true } = {}
+            { downsample = true, withCount = false } = {}
         ) {
             if (!isGwasCeProject(this.projectId) || !resolveGwasCeToken(session)) {
-                return [];
+                return withCount ? { rows: [], rawCount: 0 } : [];
             }
             try {
                 const result = await fetchGwasCeAssociations(
                     region ? { ...session, region } : session,
                     { downsample }
                 );
-                return formatAssociationRows(result.rows, session, {
+                const rows = formatAssociationRows(result.rows, session, {
                     project: VKS_ASSOCIATION_PROJECT_GWAS_CE,
                 });
+                return withCount ? { rows, rawCount: result.rawCount || 0 } : rows;
             } catch (error) {
                 console.warn("Variant Sifter GWAS-CE associations load failed", error);
-                return [];
+                return withCount ? { rows: [], rawCount: 0 } : [];
             }
         },
         /**
@@ -1101,11 +1170,36 @@ export default Vue.component("kp-variant-sifter", {
         onToggleDrawer(sectionId) {
             this.openDrawerId = this.openDrawerId === sectionId ? null : sectionId;
         },
+        onOpenSectionDrawer(sectionId) {
+            if (!sectionId) {
+                return;
+            }
+            this.openDrawerId = sectionId;
+        },
+        onCloseSectionPanel() {
+            this.openDrawerId = null;
+        },
+        maxRegionZoomIn() {
+            return maxRegionZoomForRegionWidth(computeRegionWidth(this.activeRegion));
+        },
+        shouldRefetchAssociationsForCurrentView() {
+            if (this.regionZoom <= 0 || !this.refetchAssociationsOnZoom) {
+                return false;
+            }
+            return shouldRefetchFullAssociationsForViewWidth(
+                computeRegionWidth(this.viewRegion)
+            );
+        },
         onRegionZoomUpdate(nextZoom) {
             this.pendingPanSliderReset = false;
-            this.regionZoom = clampRegionZoom(nextZoom);
+            this.regionZoom = clampRegionZoom(nextZoom, {
+                maxZoom: this.maxRegionZoomIn(),
+            });
             if (this.regionZoom > 0) {
                 this.regionZoomOut = 0;
+                if (!this.shouldRefetchAssociationsForCurrentView()) {
+                    this.restoreZoom0AssociationRows();
+                }
             } else {
                 this.restoreZoom0AssociationRows();
             }
@@ -1129,7 +1223,7 @@ export default Vue.component("kp-variant-sifter", {
             }
         },
         onRegionZoomSliderCommit() {
-            if (this.regionZoom > 0) {
+            if (this.shouldRefetchAssociationsForCurrentView()) {
                 this.refetchAssociationsForZoomedView();
                 return;
             }
@@ -1140,7 +1234,7 @@ export default Vue.component("kp-variant-sifter", {
             const clamped = clampRegionViewArea(nextViewArea);
             const changed = clamped !== this.regionViewArea;
             this.regionViewArea = clamped;
-            if (changed && this.regionZoom > 0 && this.refetchAssociationsOnZoom) {
+            if (changed && this.shouldRefetchAssociationsForCurrentView()) {
                 this.scheduleZoomedAssociationsRefetch(180);
             }
         },
@@ -1214,7 +1308,7 @@ export default Vue.component("kp-variant-sifter", {
             this.pendingPanSliderReset = false;
         },
         onRegionPanEnd() {
-            if (this.regionZoom > 0) {
+            if (this.shouldRefetchAssociationsForCurrentView()) {
                 this.scheduleZoomedAssociationsRefetch(0);
                 return;
             }
@@ -1239,19 +1333,18 @@ export default Vue.component("kp-variant-sifter", {
             this.refetchAssociationsOnZoom = Boolean(enabled);
             if (!this.refetchAssociationsOnZoom) {
                 this.restoreZoom0AssociationRows();
-            } else if (this.regionZoom > 0) {
+            } else if (this.shouldRefetchAssociationsForCurrentView()) {
                 this.refetchAssociationsForZoomedView();
             }
         },
         async refetchAssociationsForZoomedView() {
             if (
-                !this.refetchAssociationsOnZoom ||
-                this.regionZoom <= 0 ||
+                !this.shouldRefetchAssociationsForCurrentView() ||
                 !this.searchSession?.region ||
                 !this.viewRegion ||
                 !this.isSectionChecked("associations")
             ) {
-                if (!this.refetchAssociationsOnZoom || this.regionZoom <= 0) {
+                if (!this.shouldRefetchAssociationsForCurrentView()) {
                     this.restoreZoom0AssociationRows();
                 }
                 return;
@@ -1422,8 +1515,7 @@ export default Vue.component("kp-variant-sifter", {
 
                 if (
                     token !== this.zoomAssociationsRequestToken ||
-                    this.regionZoom <= 0 ||
-                    !this.refetchAssociationsOnZoom
+                    !this.shouldRefetchAssociationsForCurrentView()
                 ) {
                     return;
                 }
@@ -2676,7 +2768,10 @@ export default Vue.component("kp-variant-sifter", {
                 const kpRows = formatAssociationRows(result.rows, session, {
                     project: VKS_ASSOCIATION_PROJECT_KP,
                 });
-                const ceRows = await this.fetchFormattedGwasCeAssociationRows(session);
+                const { rows: ceRows, rawCount: ceRawCount } =
+                    await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                        withCount: true,
+                    });
                 if (token !== this.associationsRequestToken) {
                     return false;
                 }
@@ -2691,6 +2786,7 @@ export default Vue.component("kp-variant-sifter", {
                     error: null,
                     ldError: null,
                     rows: formattedRows,
+                    totalRawCount: (result.rawCount || 0) + ceRawCount,
                     index: result.index,
                     query: result.q,
                 };
@@ -2937,9 +3033,9 @@ export default Vue.component("kp-variant-sifter", {
                 this.projectId = normalizeProjectId(restored.projectId);
             }
 
-            const limitRegion = resolveZoomOutLimitRegion(
+            const limitRegion = expandRegionToWidth(
                 restored.searchSession.region,
-                restored.searchSession.regionExpandBp
+                VKS_MAX_ACTIVE_REGION_WIDTH_BP
             );
             const viewport = clampRegionViewportForDataLimit(
                 restored.searchSession.region,
@@ -4379,9 +4475,10 @@ export default Vue.component("kp-variant-sifter", {
                     const kpRows = formatAssociationRows(result.rows, session, {
                         project: VKS_ASSOCIATION_PROJECT_KP,
                     });
-                    const ceRows = await this.fetchFormattedGwasCeAssociationRows(
-                        session
-                    );
+                    const { rows: ceRows, rawCount: ceRawCount } =
+                        await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                            withCount: true,
+                        });
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
@@ -4400,6 +4497,7 @@ export default Vue.component("kp-variant-sifter", {
                         error: null,
                         ldError: null,
                         rows: formattedRows,
+                        totalRawCount: (result.rawCount || 0) + ceRawCount,
                         index: result.index,
                         query: result.q,
                     };
@@ -4410,9 +4508,10 @@ export default Vue.component("kp-variant-sifter", {
                         return;
                     }
                     // KP failed — still try CE overlay so the page is not empty.
-                    const ceRows = await this.fetchFormattedGwasCeAssociationRows(
-                        session
-                    );
+                    const { rows: ceRows, rawCount: ceRawCount } =
+                        await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                            withCount: true,
+                        });
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
@@ -4428,6 +4527,7 @@ export default Vue.component("kp-variant-sifter", {
                             error: null,
                             ldError: null,
                             rows: formattedRows,
+                            totalRawCount: ceRawCount,
                             index: null,
                             query: null,
                         };
@@ -6060,13 +6160,11 @@ export default Vue.component("kp-variant-sifter", {
             const step = 10;
             const delta = direction < 0 ? -step : step;
             const current = sliderValueFromZoom(this.regionZoom, this.regionZoomOut);
+            const sliderMin = this.maxRegionZoomOut > 0 ? -this.maxRegionZoomOut : 0;
             let next = Math.max(
-                VKS_REGION_ZOOM_SLIDER_MIN,
+                sliderMin,
                 Math.min(VKS_REGION_ZOOM_SLIDER_MAX, current + delta)
             );
-            if (next < 0 && this.zoomOutAtLimit) {
-                next = Math.max(next, current < 0 ? current : 0);
-            }
             const { regionZoom, regionZoomOut } = zoomFromSliderValue(next);
             this.onRegionZoomUpdate(regionZoom);
             this.onRegionZoomOutUpdate(regionZoomOut);
@@ -7608,16 +7706,11 @@ export default Vue.component("kp-variant-sifter", {
     border-radius: 0 0 11px 11px;
 }
 
-.vks-drawer-rail-slot {
-    flex: 0 0 var(--vks-drawer-tab-width, 30px);
-    width: var(--vks-drawer-tab-width, 30px);
-    align-self: stretch;
-}
-
 .vks-stage {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
     background: #ffffff;
 }
 

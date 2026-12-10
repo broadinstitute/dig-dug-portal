@@ -37,6 +37,14 @@
                 <span class="plot-legend-dot" style="background-color: #33333320"></span>
                 <span>No data</span>
             </span>
+            <span class="vks-legend-item">
+                <span
+                    class="plot-legend-band"
+                    :style="{ backgroundColor: recombinationBandFill }"
+                    aria-hidden="true"
+                ></span>
+                <span>Recombination hotspot (&gt; {{ recombinationBandMinRate }} cM/Mb)</span>
+            </span>
         </div>
         <div class="vks-association-region-plot-canvas-wrap">
             <canvas
@@ -89,11 +97,6 @@ import {
     genomicPositionToCanvasX,
     isCanvasPointInXAxisInteractionZone,
     isVariantStarred,
-    renderGeneRegionXAxisBands,
-    renderLivePositionGuideline,
-    renderPlotMarkerLines,
-    renderStarDot,
-    renderXAxisBandHoverHighlight,
 } from "./variantSifterPlotMarkers.js";
 import VariantSifterVariantDotMenu from "./VariantSifterVariantDotMenu.vue";
 import VariantSifterZoomCenterMarker from "./VariantSifterZoomCenterMarker.vue";
@@ -107,22 +110,13 @@ import {
     attachPlotResizeObserver,
     canvasPointerPosition,
     computeNegLog10Extents,
-    getLdDotColor,
     getInternalPlotHeight,
     measureAssociationCanvasWidth,
     normalizePlotMargin,
-    associationRowRsidLabel,
-    renderDiamond,
-    renderRefVariantRsidLabel,
-    renderTrackHighlightBands,
-    renderPlotAxis,
-    renderPlotDot,
-    renderRecombinationLine,
-    resolveRowLdScore,
-    setupPlotCanvas,
-    VKS_DEFAULT_DOT_RADIUS,
-    VKS_LD_REFERENCE_COLOR,
+    VKS_RECOMB_SIGNAL_BAND_MIN_RATE,
+    VKS_TRACK_HIGHLIGHT_BAND_FILL,
 } from "./variantSifterPlotShared.js";
+import { renderAssociationRegionPlot } from "./variantSifterAssociationRegionPlotRender.js";
 import { positionAnchoredPopupElement } from "./variantSifterPopupPosition.js";
 
 export default {
@@ -224,6 +218,12 @@ export default {
         };
     },
     computed: {
+        recombinationBandFill() {
+            return VKS_TRACK_HIGHLIGHT_BAND_FILL;
+        },
+        recombinationBandMinRate() {
+            return VKS_RECOMB_SIGNAL_BAND_MIN_RATE;
+        },
         activeRefVariant() {
             return this.plotOverlaysState?.refVariant || this.refVariant;
         },
@@ -404,133 +404,36 @@ export default {
                 return;
             }
 
-            const margin = this.margin;
             const canvasWidth =
                 this.sharedCanvasWidth ?? measureAssociationCanvasWidth(container);
             if (!canvasWidth) {
                 return;
             }
-            const plotWidth = canvasWidth - margin.left * 2;
-            const plotHeight = this.plotHeight;
-            const canvasHeight = plotHeight + margin.top + margin.bottom;
-            const ctx = setupPlotCanvas(canvas, canvasWidth, canvasHeight);
 
-            const { yMin, yMax } = this.yExtents;
-            const visibleRegion = this.visibleRegion || this.region;
-            const xMin = visibleRegion.start;
-            const xMax = visibleRegion.end;
-            const xPosByPixel = plotWidth / (xMax - xMin || 1);
-            const yPosByPixel = plotHeight / (yMax - yMin || 1);
-            const xStart = margin.left;
-            const yStart = margin.top + plotHeight;
-
-            renderPlotAxis(ctx, {
-                margin,
-                plotWidth,
-                plotHeight,
-                yMin,
-                yMax,
-                xMin,
-                xMax,
-                type: "asso",
-                utils: this.utils,
-                yAxisLabel: "-log10(p-value)",
-                xAxisLabel: "",
-            });
-
-            renderTrackHighlightBands(ctx, {
-                intervals: this.recombPeakIntervals,
-                visibleRegion,
-                margin,
-                plotWidth,
-                plotHeight,
-            });
-
-            renderRecombinationLine(
-                ctx,
-                margin,
-                plotWidth,
-                plotHeight,
-                visibleRegion,
-                this.recombData
+            const { dotPositions, plotWidth } = renderAssociationRegionPlot(
+                canvas,
+                {
+                    plotRows: this.plotRows,
+                    margin: this.margin,
+                    canvasWidth,
+                    plotHeight: this.plotHeight,
+                    yExtents: this.yExtents,
+                    visibleRegion: this.visibleRegion || this.region,
+                    region: this.region,
+                    recombPeakIntervals: this.recombPeakIntervals,
+                    recombData: this.recombData,
+                    ldScoreMap: this.ldScoreMap,
+                    activeRefVariant: this.activeRefVariant,
+                    starredVariants: this.starredVariants,
+                    positionMarkers: this.positionMarkers,
+                    geneRegionMarkers: this.geneRegionMarkers,
+                    utils: this.utils,
+                    xAxisBandHover: this.xAxisBandHover,
+                    livePositionMarkerX: this.livePositionMarkerX,
+                }
             );
 
-            this.dotPositions = [];
-            this.plotRows.forEach((row) => {
-                const position = row.Position;
-                const negLog10 = row["-log10(P-Value)"];
-                if (
-                    position == null ||
-                    negLog10 == null ||
-                    Number.isNaN(negLog10) ||
-                    position < xMin ||
-                    position > xMax
-                ) {
-                    return;
-                }
-
-                const xPos = xStart + (position - xMin) * xPosByPixel;
-                const yPos = yStart - (negLog10 - yMin) * yPosByPixel;
-                const ldScore = resolveRowLdScore(row, this.ldScoreMap);
-                const dotColor = getLdDotColor(ldScore);
-                const variantId = row["Variant ID"];
-                const isRef = variantId === this.activeRefVariant;
-                const isStarred = isVariantStarred(this.starredVariants, variantId);
-
-                this.dotPositions.push({
-                    x: xPos,
-                    y: yPos,
-                    row,
-                    ldScore,
-                });
-
-                if (isRef) {
-                    renderDiamond(ctx, xPos, yPos, VKS_LD_REFERENCE_COLOR);
-                    renderRefVariantRsidLabel(
-                        ctx,
-                        xPos,
-                        yPos,
-                        associationRowRsidLabel(row)
-                    );
-                } else if (isStarred) {
-                    renderStarDot(ctx, xPos, yPos, dotColor);
-                } else {
-                    renderPlotDot(ctx, xPos, yPos, dotColor);
-                }
-            });
-
-            renderPlotMarkerLines(ctx, {
-                starredVariants: this.starredVariants,
-                positionMarkers: this.positionMarkers,
-                visibleRegion,
-                margin,
-                plotWidth,
-                plotHeight,
-                canvasHeight,
-            });
-
-            renderGeneRegionXAxisBands(ctx, {
-                geneRegionMarkers: this.geneRegionMarkers,
-                visibleRegion,
-                margin,
-                plotWidth,
-                plotHeight,
-                canvasHeight,
-            });
-
-            if (this.xAxisBandHover && this.livePositionMarkerX != null) {
-                renderXAxisBandHoverHighlight(ctx, {
-                    margin,
-                    plotWidth,
-                    plotHeight,
-                    canvasHeight,
-                });
-                renderLivePositionGuideline(ctx, this.livePositionMarkerX, {
-                    margin,
-                    plotHeight,
-                });
-            }
-
+            this.dotPositions = dotPositions;
             this.canvasWidth = canvasWidth;
             this.plotWidth = plotWidth;
         },
@@ -858,6 +761,16 @@ export default {
     vertical-align: middle;
     background-color: #824099;
     transform: rotate(45deg);
+}
+
+.plot-legend-band {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 0;
+    flex-shrink: 0;
+    vertical-align: middle;
+    border: 1px solid rgba(120, 120, 120, 0.6);
 }
 
 .vks-association-region-plot-canvas {

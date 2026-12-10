@@ -6,9 +6,10 @@
                 <div
                     class="vks-zoom-slider-shell"
                     :class="{
-                        'is-zoom-out-limit': zoomOutAtLimit,
+                        'is-zoom-out-limit': zoomOutDisabled,
                         'is-zoom-out-active': localSlider < 0,
                         'is-zoom-in-active': localSlider > 0,
+                        'is-raw-data-zoom': rawDataZoom,
                         'is-dragging': isDragging,
                     }"
                 >
@@ -43,6 +44,16 @@
                     >
                         {{ zoomHandleLabel }}
                     </div>
+                    <button
+                        v-if="showZoomZeroReset"
+                        type="button"
+                        class="vks-zoom-zero-reset"
+                        :style="zoomZeroResetStyle"
+                        title="Reset zoom to 0"
+                        aria-label="Reset zoom to 0"
+                        @pointerdown.stop.prevent
+                        @click.stop.prevent="onZoomZeroReset"
+                    ></button>
                 </div>
             </div>
         </div>
@@ -60,6 +71,17 @@
             </button>
             <button
                 type="button"
+                class="vks-control-btn"
+                :class="{ 'is-active': downloadManagerOpen }"
+                title="Download manager"
+                aria-label="Download manager"
+                :aria-expanded="downloadManagerOpen ? 'true' : 'false'"
+                @click="$emit('toggle-download-manager')"
+            >
+                <b-icon icon="download" aria-hidden="true" />
+            </button>
+            <button
+                type="button"
                 class="vks-control-btn vks-control-btn--assistant"
                 :class="{ 'is-active': aiAssistantOpen }"
                 title="Variant Sifter actions"
@@ -69,6 +91,11 @@
             >
                 <span class="vks-control-ai-label" aria-hidden="true">Actions</span>
             </button>
+            <VariantSifterSectionsMenu
+                :sections="sections"
+                :open-drawer-id="openDrawerId"
+                @open-section="$emit('open-section', $event)"
+            />
             <button
                 type="button"
                 class="vks-control-btn"
@@ -87,16 +114,20 @@
 <script>
 import {
     VKS_REGION_ZOOM_SLIDER_MAX,
-    VKS_REGION_ZOOM_SLIDER_MIN,
     sliderValueFromZoom,
     snapZoomSliderValue,
     zoomFromSliderValue,
 } from "./variantSifterRegionZoom.js";
+import { formatRegionWidthLabel } from "./variantSifterRegionPan.js";
+import VariantSifterSectionsMenu from "./VariantSifterSectionsMenu.vue";
 
 let zoomInputCounter = 0;
 
 export default {
     name: "VariantSifterViewportControls",
+    components: {
+        VariantSifterSectionsMenu,
+    },
     props: {
         regionZoom: {
             type: Number,
@@ -106,7 +137,26 @@ export default {
             type: Number,
             default: 0,
         },
-        zoomOutAtLimit: {
+        /** Search region already at max searchable width — block zoom-out entirely. */
+        zoomOutDisabled: {
+            type: Boolean,
+            default: false,
+        },
+        /**
+         * Max zoom-out magnitude (0–100). Slider min becomes `-maxRegionZoomOut`
+         * so the handle can reach the end without snapping back to 0.
+         */
+        maxRegionZoomOut: {
+            type: Number,
+            default: 100,
+        },
+        /** Current viewing/active region width (bp) for the handle label. */
+        viewRegionWidthBp: {
+            type: Number,
+            default: 0,
+        },
+        /** True when zoom-in viewing window is ≤100 kb (raw association data). */
+        rawDataZoom: {
             type: Boolean,
             default: false,
         },
@@ -118,6 +168,10 @@ export default {
             type: Boolean,
             default: false,
         },
+        downloadManagerOpen: {
+            type: Boolean,
+            default: false,
+        },
         aiAssistantOpen: {
             type: Boolean,
             default: false,
@@ -125,6 +179,15 @@ export default {
         settingsOpen: {
             type: Boolean,
             default: false,
+        },
+        /** Checked/visible sections for the Sections menu. */
+        sections: {
+            type: Array,
+            default: () => [],
+        },
+        openDrawerId: {
+            type: String,
+            default: null,
         },
     },
     data() {
@@ -136,8 +199,20 @@ export default {
         };
     },
     computed: {
+        allowedZoomOutMagnitude() {
+            if (this.zoomOutDisabled) {
+                return 0;
+            }
+            const maxOut = Math.round(Number(this.maxRegionZoomOut));
+            if (!Number.isFinite(maxOut) || maxOut <= 0) {
+                return 0;
+            }
+            return Math.min(100, maxOut);
+        },
         sliderMin() {
-            return this.zoomOutAtLimit ? 0 : VKS_REGION_ZOOM_SLIDER_MIN;
+            return this.allowedZoomOutMagnitude > 0
+                ? -this.allowedZoomOutMagnitude
+                : 0;
         },
         sliderMax() {
             return VKS_REGION_ZOOM_SLIDER_MAX;
@@ -150,11 +225,22 @@ export default {
             return ((this.localSlider - this.sliderMin) / range) * 100;
         },
         zoomHandleLabel() {
-            const value = Math.round(Number(this.localSlider) || 0);
-            if (value === 0) {
-                return "0";
+            return formatRegionWidthLabel(this.viewRegionWidthBp);
+        },
+        showZoomZeroReset() {
+            return Math.round(Number(this.localSlider) || 0) !== 0;
+        },
+        zoomZeroCenterPercent() {
+            const range = this.sliderMax - this.sliderMin;
+            if (!range) {
+                return 0;
             }
-            return value > 0 ? `+${value}` : `${value}`;
+            return ((0 - this.sliderMin) / range) * 100;
+        },
+        zoomZeroResetStyle() {
+            return {
+                left: `${this.zoomZeroCenterPercent}%`,
+            };
         },
         thumbStyle() {
             return {
@@ -165,7 +251,7 @@ export default {
             if (this.localSlider >= 0) {
                 return { width: "0%" };
             }
-            const centerPct = ((0 - this.sliderMin) / (this.sliderMax - this.sliderMin)) * 100;
+            const centerPct = this.zoomZeroCenterPercent;
             const thumbPct = this.sliderPercent;
             return {
                 left: `${thumbPct}%`,
@@ -176,7 +262,7 @@ export default {
             if (this.localSlider <= 0) {
                 return { width: "0%" };
             }
-            const centerPct = ((0 - this.sliderMin) / (this.sliderMax - this.sliderMin)) * 100;
+            const centerPct = this.zoomZeroCenterPercent;
             const thumbPct = this.sliderPercent;
             return {
                 left: `${centerPct}%`,
@@ -195,10 +281,12 @@ export default {
                 this.syncLocalSlider();
             }
         },
-        zoomOutAtLimit(atLimit) {
-            if (atLimit && this.localSlider < 0) {
-                this.localSlider = 0;
-                this.emitZoomFromSlider({ snap: true });
+        sliderMin(nextMin) {
+            if (this.localSlider < nextMin) {
+                this.localSlider = nextMin;
+                if (!this.isDragging) {
+                    this.emitZoomFromSlider({ snap: true });
+                }
             }
         },
     },
@@ -206,8 +294,16 @@ export default {
         this.endZoomDragListeners();
     },
     methods: {
+        clampLocalSlider(value, { snap = false } = {}) {
+            const raw = snap
+                ? snapZoomSliderValue(value)
+                : Math.round(Number(value) || 0);
+            return Math.max(this.sliderMin, Math.min(this.sliderMax, raw));
+        },
         syncLocalSlider() {
-            this.localSlider = sliderValueFromZoom(this.regionZoom, this.regionZoomOut);
+            this.localSlider = this.clampLocalSlider(
+                sliderValueFromZoom(this.regionZoom, this.regionZoomOut)
+            );
         },
         onZoomPointerDown() {
             this.isDragging = true;
@@ -223,20 +319,15 @@ export default {
             window.removeEventListener("pointercancel", this.onZoomPointerUp);
         },
         onZoomInput() {
-            const raw = Math.max(
-                this.sliderMin,
-                Math.min(this.sliderMax, Math.round(Number(this.localSlider) || 0))
-            );
-            const next = raw > 0 ? snapZoomSliderValue(raw) : raw;
-            this.localSlider = next;
-            this.emitZoomFromSlider({ snap: raw > 0 });
+            // When zoom-out is disabled, ignore any attempt to move left of 0.
+            if (this.zoomOutDisabled && Number(this.localSlider) < 0) {
+                this.localSlider = 0;
+            }
+            this.localSlider = this.clampLocalSlider(this.localSlider);
+            this.emitZoomFromSlider({ snap: false });
         },
         onZoomCommit() {
-            const next = Math.max(
-                this.sliderMin,
-                Math.min(this.sliderMax, snapZoomSliderValue(this.localSlider))
-            );
-            this.localSlider = next;
+            this.localSlider = this.clampLocalSlider(this.localSlider, { snap: true });
             this.isDragging = false;
             this.endZoomDragListeners();
             this.emitZoomFromSlider({ snap: true });
@@ -248,6 +339,13 @@ export default {
             });
             this.$emit("update:regionZoom", regionZoom);
             this.$emit("update:regionZoomOut", regionZoomOut);
+        },
+        onZoomZeroReset() {
+            this.localSlider = 0;
+            this.isDragging = false;
+            this.endZoomDragListeners();
+            this.emitZoomFromSlider({ snap: true });
+            this.$emit("zoom-slider-commit");
         },
     },
 };
@@ -405,9 +503,9 @@ export default {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 24px;
+    min-width: 36px;
     height: 18px;
-    padding: 0 5px;
+    padding: 0 6px;
     border-radius: 999px;
     border: 2px solid #ffffff;
     background: var(--cfde-blue, #2c5c97);
@@ -422,7 +520,7 @@ export default {
     user-select: none;
     white-space: nowrap;
     transition: transform 80ms ease-out, min-width 80ms ease-out, height 80ms ease-out,
-        font-size 80ms ease-out;
+        font-size 80ms ease-out, background-color 120ms ease-out;
 }
 
 .vks-zoom-slider-shell.is-dragging .vks-zoom-slider-thumb {
@@ -440,6 +538,39 @@ export default {
 
 .vks-zoom-slider-shell.is-zoom-out-limit .vks-zoom-slider-thumb {
     background: #9a9a9a;
+}
+
+.vks-zoom-slider-shell.is-raw-data-zoom .vks-zoom-slider-thumb {
+    background: #207163;
+}
+
+.vks-zoom-slider-shell.is-raw-data-zoom .vks-zoom-slider-fill--in {
+    background: #52bd88;
+}
+
+.vks-zoom-zero-reset {
+    position: absolute;
+    top: 50%;
+    z-index: 3;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #c62828;
+    box-shadow: 0 1px 3px rgba(20, 22, 30, 0.25);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+}
+
+.vks-zoom-zero-reset:hover {
+    background: #b71c1c;
+    transform: translate(-50%, -50%) scale(1.15);
+}
+
+.vks-zoom-zero-reset:focus-visible {
+    outline: 2px solid var(--cfde-orange, #e07b39);
+    outline-offset: 2px;
 }
 
 .vks-viewport-actions {
