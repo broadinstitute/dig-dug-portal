@@ -6,6 +6,8 @@
  */
 import {
     VKS_ASSISTANT_ACTION_CATALOG_SECTIONS,
+    VKS_LITERATURE_EVIDENCE_ACTION_ID,
+    VKS_SI_DATA_SUMMARY_ACTION_ID,
     findAssistantAction,
 } from "../kpVariantSifter/variantSifterAssistantActionCatalog.js";
 
@@ -60,10 +62,21 @@ export const GP2_ASSISTANT_ACTION_CATALOG_SECTIONS = VKS_ASSISTANT_ACTION_CATALO
         if (section.section !== "Research") {
             return base;
         }
+        // Drop VS Si / Literature groups so GP2 can keep its own labels and runners.
+        const sharedGroups = (base.groups || []).filter(
+            (group) =>
+                group.group !== "Si data summary" &&
+                group.group !== "Literature evidence" &&
+                !(group.actions || []).some(
+                    (action) =>
+                        action.id === VKS_SI_DATA_SUMMARY_ACTION_ID ||
+                        action.id === VKS_LITERATURE_EVIDENCE_ACTION_ID
+                )
+        );
         return {
             ...base,
             groups: [
-                ...base.groups,
+                ...sharedGroups,
                 {
                     group: "AI summary",
                     actions: [GP2_AI_SUMMARY_ACTION],

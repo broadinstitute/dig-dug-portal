@@ -129,7 +129,12 @@ export async function fetchAssociations(
         ? downsampleAssociationRowsOnLoad(rawRows, { region: session?.region })
         : [...rawRows].sort((a, b) => (a?.pValue ?? 1) - (b?.pValue ?? 1));
 
-    return { index: logicalIndex || index, q, rows };
+    return {
+        index: logicalIndex || index,
+        q,
+        rows,
+        rawCount: rawRows.length,
+    };
 }
 
 /**
@@ -146,7 +151,7 @@ export async function fetchGwasCeAssociations(
     const { index, q, logicalIndex, fmt, host } =
         resolveGwasCeAssociationsRequest(session);
     if (!q) {
-        return { index: logicalIndex, q, rows: [] };
+        return { index: logicalIndex, q, rows: [], rawCount: 0 };
     }
     const data = await query(index, q, { host, fmt });
     const rawRows = Array.isArray(data) ? data : [];
@@ -154,7 +159,12 @@ export async function fetchGwasCeAssociations(
         ? downsampleAssociationRowsOnLoad(rawRows, { region: session?.region })
         : [...rawRows].sort((a, b) => (a?.pValue ?? 1) - (b?.pValue ?? 1));
 
-    return { index: logicalIndex || index, q, rows };
+    return {
+        index: logicalIndex || index,
+        q,
+        rows,
+        rawCount: rawRows.length,
+    };
 }
 
 export async function fetchAssociationsForRegion(

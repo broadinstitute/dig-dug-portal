@@ -18,7 +18,11 @@
         </div>
         <template v-else-if="hasPlotSeriesData">
             <div ref="plotStack" class="vks-associations-plot-stack">
-                <div v-if="showGwasCeAssociationsSection" class="vks-plot-section">
+                <div
+                    v-if="showGwasCeAssociationsSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="associations"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">GWAS-CE associations</h3>
                     </header>
@@ -59,9 +63,16 @@
                         @set-reference-variant="$emit('set-reference-variant', $event)"
                     />
                 </div>
-                <div v-if="showKpAssociationsSection" class="vks-plot-section">
+                <div
+                    v-if="showKpAssociationsSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="associations"
+                >
                     <header class="vks-plot-section-head">
-                        <h3 class="vks-plot-section-title">Associations</h3>
+                        <h3 class="vks-plot-section-title">
+                            Associations
+                            <span class="vks-plot-section-subtitle">({{ associationsDownsampleLabel }})</span>
+                        </h3>
                     </header>
                     <div
                         v-for="series in plotSeries"
@@ -128,7 +139,11 @@
                         />
                     </div>
                 </div>
-                <div v-if="showCredibleSetsSection" class="vks-plot-section">
+                <div
+                    v-if="showCredibleSetsSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="credible-sets"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">Credible sets</h3>
                     </header>
@@ -153,7 +168,11 @@
                         @set-reference-variant="$emit('set-reference-variant', $event)"
                     />
                 </div>
-                <div v-if="showGlobalEnrichmentSection" class="vks-plot-section">
+                <div
+                    v-if="showGlobalEnrichmentSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="global-enrichment"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">Global enrichment</h3>
                     </header>
@@ -192,7 +211,11 @@
                         @update:biosampleLoading="$emit('update:geBiosampleLoading', $event)"
                     />
                 </div>
-                <div v-if="showV2gSection" class="vks-plot-section">
+                <div
+                    v-if="showV2gSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="variant-to-gene-links"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">Variant-to-gene links</h3>
                     </header>
@@ -215,7 +238,11 @@
                         @update:selectedLinks="$emit('update:v2gSelectedLinks', $event)"
                     />
                 </div>
-                <div v-if="showS2gSection" class="vks-plot-section">
+                <div
+                    v-if="showS2gSection"
+                    class="vks-plot-section"
+                    data-gp2-download-section="snp2gene-links"
+                >
                     <header class="vks-plot-section-head">
                         <h3 class="vks-plot-section-title">SNP 2 gene links</h3>
                     </header>
@@ -242,7 +269,11 @@
                     />
                 </div>
             </div>
-            <div v-if="showGenesSection" class="vks-genes-track-slot">
+            <div
+                v-if="showGenesSection"
+                class="vks-genes-track-slot"
+                data-gp2-download-section="genes"
+            >
                 <div
                     v-if="genesDockPinned"
                     class="vks-genes-track-spacer"
@@ -252,6 +283,7 @@
                 <div
                     ref="genesDock"
                     class="vks-genes-track-dock"
+                    data-gp2-download-include="genes"
                     :class="{ 'is-pinned': genesDockPinned }"
                     :style="genesDockPinned ? genesDockPinnedStyle : null"
                 >
@@ -359,6 +391,16 @@ export default {
         rows: {
             type: Array,
             default: () => [],
+        },
+        /** Pre-downsample row count (KP + GWAS-CE) for the section legend. */
+        totalRawCount: {
+            type: Number,
+            default: 0,
+        },
+        /** Row count after load-time downsampling, before any UI filters. */
+        downsampledCount: {
+            type: Number,
+            default: 0,
         },
         selectedAncestries: {
             type: Array,
@@ -498,6 +540,9 @@ export default {
         },
     },
     computed: {
+        associationsDownsampleLabel() {
+            return `search region: downsampled from ${this.totalRawCount} to ${this.downsampledCount} — all p≤0.05 kept, p>0.05 kept with probability (1−p)⁹; Viewing region ≤100 kb: raw, un-downsampled`;
+        },
         primaryAncestry() {
             return primaryAssociationAncestry(this.searchSession);
         },
@@ -958,6 +1003,12 @@ export default {
     font-size: 14px;
     font-weight: 700;
     color: var(--cfde-blue, #2c5c97);
+}
+
+.vks-plot-section-subtitle {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--cfde-muted, #6b6b6b);
 }
 
 .vks-associations-plot-series + .vks-associations-plot-series {

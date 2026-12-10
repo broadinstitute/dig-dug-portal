@@ -18,6 +18,8 @@
                         v-if="section.id === 'associations'"
                         :key="section.id"
                         :rows="associationPlotRows"
+                        :total-raw-count="associationsState.totalRawCount || 0"
+                        :downsampled-count="associationTableRows.length"
                         :selected-ancestries="associationsState.selectedAncestries || []"
                         :selected-phenotypes="associationsState.selectedPhenotypes || []"
                         :loading="associationsState.loading"
@@ -354,6 +356,6 @@ export default {
     gap: 1px;
     min-width: min(100%, 960px);
     margin: 0 auto;
-    padding: 12px 44px 24px 12px;
+    padding: 12px 12px 24px 12px;
 }
 </style>

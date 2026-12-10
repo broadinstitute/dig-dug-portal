@@ -750,8 +750,12 @@ export default {
                         );
                     }
                     region = ensured.region;
+                    // Store the final (possibly expanded / capped) span as
+                    // chr:start-end so the next Change region expand pads this
+                    // region, not the original gene/variant query.
                     regionLabel = formatRegion(region);
-                    geneOrVariantQuery = this.locusQuery.trim();
+                    geneOrVariantQuery = regionLabel;
+                    regionExpandBp = null;
                 }
 
                 const nextSession = {

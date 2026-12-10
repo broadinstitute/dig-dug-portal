@@ -369,6 +369,13 @@ let pages = {
         title: "GP2 Browser",
         chunks: ["chunk-vendors", "chunk-common", "gp2browser"],
     },
+    variantsifter: {
+        entry: "src/views/VariantSifter/main.js",
+        template: "public/index.html",
+        filename: "variantsifter.html",
+        title: "Variant Sifter",
+        chunks: ["chunk-vendors", "chunk-common", "variantsifter"],
+    },
     pegasus: {
         entry: "src/views/PEGASUS/main.js",
         template: "public/index.html",
@@ -419,6 +426,11 @@ module.exports = {
             "/interactive": {
                 target: REVEAL_KG_API_TARGET,
                 changeOrigin: true,
+            },
+            "/ncbi-eutils": {
+                target: "https://eutils.ncbi.nlm.nih.gov",
+                changeOrigin: true,
+                pathRewrite: { "^/ncbi-eutils": "/entrez/eutils" },
             },
         },
     },

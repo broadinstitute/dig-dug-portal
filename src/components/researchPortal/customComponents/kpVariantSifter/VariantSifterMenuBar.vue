@@ -92,6 +92,14 @@ export default {
                     ],
                 },
                 {
+                    id: "tools",
+                    label: "Tools",
+                    items: [
+                        { id: "literatureEvidence", label: "Literature evidence" },
+                        { id: "siDataSummary", label: "Si data summary" },
+                    ],
+                },
+                {
                     id: "help",
                     label: "Help",
                     items: [{ id: "gettingAround", label: "Getting Around" }],

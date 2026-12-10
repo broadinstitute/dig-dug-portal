@@ -3,6 +3,39 @@
  * Actions documents capabilities; Request runs steps and free-text plans.
  */
 
+export const VKS_SI_DATA_SUMMARY_ACTION_ID = "generate_si_data_summary";
+export const VKS_LITERATURE_EVIDENCE_ACTION_ID = "generate_literature_evidence";
+
+const VKS_SI_DATA_SUMMARY_ACTION = {
+    id: VKS_SI_DATA_SUMMARY_ACTION_ID,
+    label: "Si data summary",
+    description:
+        "Optional. Build a Super-intelligent (Si) data summary for the active locus from loaded workspace evidence. Data inputs will be wired next; the Tools menu and Actions entry are available now.",
+    runnable: true,
+    autoOnSearch: false,
+    examples: [
+        "Si data summary",
+        "Generate Si data summary",
+        "Summarize this locus",
+        "Run a super intelligent summary",
+    ],
+};
+
+const VKS_LITERATURE_EVIDENCE_ACTION = {
+    id: VKS_LITERATURE_EVIDENCE_ACTION_ID,
+    label: "Literature evidence",
+    description:
+        "Optional. Runs Si data summary first, then searches PubMed for phenotype AND (locus genes|lead variant) AND (GE/Si tissues), then uses Bedrock to extract grounded claims, excerpts, and gaps into Actions.",
+    runnable: true,
+    autoOnSearch: false,
+    examples: [
+        "Literature evidence",
+        "Generate literature evidence",
+        "Search the literature for this locus",
+        "Find papers about these genes",
+    ],
+};
+
 export const VKS_ASSISTANT_ACTION_CATALOG_SECTIONS = [
     {
         section: "Commands",
@@ -163,6 +196,14 @@ export const VKS_ASSISTANT_ACTION_CATALOG_SECTIONS = [
                         ],
                     },
                 ],
+            },
+            {
+                group: "Si data summary",
+                actions: [VKS_SI_DATA_SUMMARY_ACTION],
+            },
+            {
+                group: "Literature evidence",
+                actions: [VKS_LITERATURE_EVIDENCE_ACTION],
             },
         ],
     },
