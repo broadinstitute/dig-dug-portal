@@ -462,9 +462,10 @@ export default Vue.component("ProgramInfo", {
             <div class="head-metrics">
                 <div class="metric">
                     <span class="metric-label">Expression</span>
-                    <info-tip title="Expression" :text="expressionHelp">
+                    <!-- <info-tip title="Expression" :text="expressionHelp">
                         <span class="metric-value help">{{ program.absText }}</span>
-                    </info-tip>
+                    </info-tip> -->
+                    <span class="metric-value help" style="text-align: left;">{{ program.absText }}</span>
                 </div>
                 <div class="metric">
                     <span class="metric-label">Specificity</span>
