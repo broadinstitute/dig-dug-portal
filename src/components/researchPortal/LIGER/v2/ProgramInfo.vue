@@ -328,7 +328,7 @@ export default Vue.component("ProgramInfo", {
         // backend's own naming asserts nothing. Do not relabel this as CPK.
         expressionHelp() {
             return `How strongly ${this.geneLabel || "the gene"} is expressed in this gene program.\n\n`
-                + `Field: log10_cpk, as reported by the pipeline.`;
+                + `Field: 10^log10_cpk, as reported by the pipeline.`;
         },
 
         // Kept separate from the expression text, and from the cell-type one:
