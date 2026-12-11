@@ -49,6 +49,21 @@
                 >
                     Actions
                 </button>
+                <button
+                    id="vks-assistant-tab-results"
+                    type="button"
+                    role="tab"
+                    class="vks-ui-tab"
+                    :class="{ 'is-active': activeTab === 'results' }"
+                    :aria-selected="activeTab === 'results' ? 'true' : 'false'"
+                    aria-controls="vks-assistant-panel-results"
+                    :disabled="executing"
+                    @click="$emit('update:activeTab', 'results')"
+                >
+                    Results<span v-if="actionResults.length">
+                        ({{ actionResults.length }})</span
+                    >
+                </button>
             </div>
             <p v-if="activeTab === 'request' && !hasThread" class="vks-assistant-autocomplete-hint">
                 Suggestions appear as you type. Hover or use
@@ -65,6 +80,10 @@
             <p v-else-if="activeTab === 'actions'" class="vks-assistant-intro">
                 What you can ask for on the Request tab. Type similar requests in your own words —
                 this list does not run actions directly.
+            </p>
+            <p v-else-if="activeTab === 'results'" class="vks-assistant-intro">
+                Successful actions with a reopenable artifact for this search. Failed or cancelled
+                runs are not listed.
             </p>
         </header>
 
@@ -160,11 +179,15 @@
                     <div
                         v-for="entry in resultEntries"
                         :key="entry.id"
+                        :data-thread-entry-id="entry.id"
                         :class="[
                             'vks-assistant-message',
                             'vks-assistant-message--result',
                             entry.isClarify ? 'vks-assistant-message--clarify' : '',
                             entry.pending ? 'vks-assistant-message--pending' : '',
+                            highlightedThreadEntryId === entry.id
+                                ? 'is-result-highlight'
+                                : '',
                         ]"
                     >
                         <span class="vks-assistant-message-label">Result</span>
@@ -336,6 +359,76 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div
+            v-show="activeTab === 'results'"
+            id="vks-assistant-panel-results"
+            role="tabpanel"
+            aria-labelledby="vks-assistant-tab-results"
+            class="vks-assistant-body vks-assistant-results-panel"
+        >
+            <p v-if="!actionResults.length" class="vks-assistant-results-empty">
+                No reopenable results yet. Run Si data summary or Literature evidence from the
+                Actions tab.
+            </p>
+            <ul v-else class="vks-assistant-stored-results" aria-label="Stored action results">
+                <li
+                    v-for="entry in actionResultsNewestFirst"
+                    :key="entry.id"
+                    class="vks-assistant-stored-result"
+                    :class="{
+                        'vks-assistant-stored-result--clickable':
+                            entry.kind === 'si-summary',
+                    }"
+                >
+                    <button
+                        v-if="entry.kind === 'si-summary'"
+                        type="button"
+                        class="vks-assistant-stored-result-hitbox"
+                        :disabled="executing"
+                        :title="'Show this result on the Request tab'"
+                        @click="onFocusStoredResult(entry)"
+                    >
+                        <div class="vks-assistant-stored-result-head">
+                            <span class="vks-assistant-stored-result-type">{{ entry.label }}</span>
+                            <time
+                                class="vks-assistant-stored-result-time"
+                                :datetime="toIsoTimestamp(entry.timestamp)"
+                            >
+                                {{ formatResultTimestamp(entry.timestamp) }}
+                            </time>
+                        </div>
+                        <p v-if="entry.preview" class="vks-assistant-stored-result-preview">
+                            {{ entry.preview }}
+                        </p>
+                    </button>
+                    <template v-else-if="entry.kind === 'literature-evidence'">
+                        <div class="vks-assistant-stored-result-head">
+                            <span class="vks-assistant-stored-result-type">{{ entry.label }}</span>
+                            <time
+                                class="vks-assistant-stored-result-time"
+                                :datetime="toIsoTimestamp(entry.timestamp)"
+                            >
+                                {{ formatResultTimestamp(entry.timestamp) }}
+                            </time>
+                        </div>
+                        <div class="vks-assistant-stored-result-le">
+                            <p v-if="entry.preview" class="vks-assistant-stored-result-preview">
+                                {{ entry.preview }}
+                            </p>
+                            <button
+                                type="button"
+                                class="vks-ui-btn vks-ui-btn--secondary vks-assistant-stored-result-open"
+                                :disabled="executing"
+                                @click="$emit('open-action-result', entry)"
+                            >
+                                Open Literature evidence
+                            </button>
+                        </div>
+                    </template>
+                </li>
+            </ul>
         </div>
 
         <div
@@ -529,6 +622,10 @@ import {
     formatGeneticCorrelationPValue,
     formatGeneticCorrelationRg,
 } from "./variantSifterAssistantGeneticCorrelation.js";
+import {
+    findThreadEntryForVksActionResult,
+    formatVksActionResultTimestamp,
+} from "./variantSifterActionResults.js";
 
 export default {
     name: "VariantSifterAiAssistantPanel",
@@ -585,6 +682,11 @@ export default {
             type: Array,
             default: () => VKS_ASSISTANT_ACTION_CATALOG_SECTIONS,
         },
+        /** Successful reopenable artifacts (Si summary / Literature evidence). */
+        actionResults: {
+            type: Array,
+            default: () => [],
+        },
     },
     data() {
         return {
@@ -597,7 +699,15 @@ export default {
             suggestTokenEnd: 0,
             selectedCs2ctStarIds: [],
             understudiedListExpanded: false,
+            highlightedThreadEntryId: null,
+            highlightClearTimer: null,
         };
+    },
+    beforeDestroy() {
+        if (this.highlightClearTimer) {
+            window.clearTimeout(this.highlightClearTimer);
+            this.highlightClearTimer = null;
+        }
     },
     computed: {
         hasThread() {
@@ -608,6 +718,11 @@ export default {
         },
         resultEntries() {
             return (this.threadEntries || []).filter((entry) => entry.isStepResult);
+        },
+        actionResultsNewestFirst() {
+            return [...(this.actionResults || [])].sort(
+                (left, right) => Number(right.timestamp || 0) - Number(left.timestamp || 0)
+            );
         },
         hasPlan() {
             return Boolean(this.plan?.steps?.length);
@@ -775,6 +890,81 @@ export default {
         },
         formatCorrelationRg(rg) {
             return formatGeneticCorrelationRg(rg);
+        },
+        formatResultTimestamp(timestamp) {
+            return formatVksActionResultTimestamp(timestamp);
+        },
+        onFocusStoredResult(entry) {
+            if (!entry || entry.kind === "literature-evidence" || this.executing) {
+                return;
+            }
+            const threadEntry = findThreadEntryForVksActionResult(
+                this.threadEntries,
+                entry
+            );
+            this.$emit("update:activeTab", "request");
+            // Wait for the Request tabpanel to become visible before scrolling.
+            this.$nextTick(() => {
+                this.$nextTick(() => {
+                    this.scrollToThreadEntry(threadEntry?.id || null, entry);
+                });
+            });
+        },
+        scrollToThreadEntry(threadEntryId, actionResult = null) {
+            const panel = this.$refs.messageScroll;
+            if (!panel) {
+                return;
+            }
+            let target = null;
+            const findByEntryId = (id) => {
+                if (!id) {
+                    return null;
+                }
+                const safe = String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+                return panel.querySelector(`[data-thread-entry-id="${safe}"]`);
+            };
+            if (threadEntryId) {
+                target = findByEntryId(threadEntryId);
+            }
+            if (!target && actionResult) {
+                const matched = findThreadEntryForVksActionResult(
+                    this.threadEntries,
+                    actionResult
+                );
+                if (matched?.id) {
+                    target = findByEntryId(matched.id);
+                    threadEntryId = matched.id;
+                }
+            }
+            if (!target) {
+                // Fall back to the results block when the original message is gone.
+                target = panel.querySelector(".vks-assistant-results");
+            }
+            if (!target) {
+                return;
+            }
+            target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            if (threadEntryId) {
+                this.highlightedThreadEntryId = threadEntryId;
+                if (this.highlightClearTimer) {
+                    window.clearTimeout(this.highlightClearTimer);
+                }
+                this.highlightClearTimer = window.setTimeout(() => {
+                    this.highlightedThreadEntryId = null;
+                    this.highlightClearTimer = null;
+                }, 1800);
+            }
+        },
+        toIsoTimestamp(timestamp) {
+            const ts = Number(timestamp);
+            if (!Number.isFinite(ts) || ts <= 0) {
+                return "";
+            }
+            try {
+                return new Date(ts).toISOString();
+            } catch (_error) {
+                return "";
+            }
         },
         getRequestInput() {
             return this.$refs.requestInput || null;
@@ -1056,6 +1246,11 @@ export default {
     border: 1px solid var(--cfde-border, #e6e1d6);
     border-radius: 8px;
     background: #f7f8fa;
+}
+
+.vks-assistant-message--result.is-result-highlight {
+    border-color: var(--cfde-orange, #e07b39);
+    box-shadow: 0 0 0 2px rgba(224, 123, 57, 0.28);
 }
 
 .vks-assistant-message--result .vks-assistant-message-label {
@@ -1589,6 +1784,102 @@ export default {
 
 .vks-assistant-actions-panel {
     padding-top: 4px;
+}
+
+.vks-assistant-results-panel {
+    padding-top: 4px;
+}
+
+.vks-assistant-results-empty {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--cfde-muted, #6b6b6b);
+}
+
+.vks-assistant-stored-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.vks-assistant-stored-result {
+    padding: 12px;
+    border: 1px solid var(--cfde-border, #e6e1d6);
+    border-radius: 8px;
+    background: #fafafa;
+}
+
+.vks-assistant-stored-result--clickable {
+    padding: 0;
+    overflow: hidden;
+}
+
+.vks-assistant-stored-result-hitbox {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 12px;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+}
+
+.vks-assistant-stored-result-hitbox:hover {
+    background: rgba(44, 92, 151, 0.06);
+}
+
+.vks-assistant-stored-result-hitbox:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.vks-assistant-stored-result-hitbox:focus-visible {
+    outline: 2px solid var(--cfde-orange, #e07b39);
+    outline-offset: -2px;
+}
+
+.vks-assistant-stored-result-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+
+.vks-assistant-stored-result-type {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--cfde-ink, #33363d);
+}
+
+.vks-assistant-stored-result-time {
+    font-size: 11px;
+    color: var(--cfde-muted, #6b6b6b);
+}
+
+.vks-assistant-stored-result-preview {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--cfde-ink, #33363d);
+    white-space: pre-wrap;
+}
+
+.vks-assistant-stored-result-le {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.vks-assistant-stored-result-open {
+    margin-top: 2px;
 }
 
 .vks-assistant-action-section + .vks-assistant-action-section {

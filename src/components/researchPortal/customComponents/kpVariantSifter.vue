@@ -40,6 +40,7 @@
                 :data-table-open="dataTableOpen"
                 :download-manager-open="downloadManagerOpen"
                 :ai-assistant-open="aiAssistantOpen"
+                :action-results-count="actionResults.length"
                 :settings-open="settingsOpen"
                 :sections="visibleSections"
                 :open-drawer-id="openDrawerId"
@@ -144,6 +145,7 @@
                     :step-states="assistantState.stepStates"
                     :cs2ct-star-prompt="assistantState.cs2ctStarPrompt"
                     :understudied-star-prompt="assistantState.understudiedStarPrompt"
+                    :action-results="actionResults"
                     :panel-style="assistantPanelStyle"
                     @close="aiAssistantOpen = false"
                     @update:activeTab="onAssistantActiveTabUpdate"
@@ -156,6 +158,7 @@
                     @confirm-understudied-star="onConfirmUnderstudiedStar"
                     @dismiss-understudied-star="onDismissUnderstudiedStar"
                     @open-correlated-phenotype="onOpenCorrelatedPhenotype"
+                    @open-action-result="onOpenActionResult"
                 />
             </div>
         </div>
@@ -234,6 +237,7 @@
         <VariantSifterResearchModal
             :panel-id="activeResearchPanel"
             :literature-evidence-state="literatureEvidenceState"
+            :ai-summary-message="siDataSummaryMessage"
             :region-label="searchSession && searchSession.regionLabel"
             @close="activeResearchPanel = null"
             @find-literature-evidence="onFindLiteratureEvidenceFromPanel"
@@ -288,6 +292,7 @@ import {
     defaultVisibleSectionIds,
     isSectionVisible,
     normalizeVisibleSectionIds,
+    VKS_DEFAULT_GENOME_BUILD,
 } from "./kpVariantSifter/variantSifterToolSettings.js";
 import { parseRegionParam, formatRegion, formatSearchSessionLabel, formatSubAncestriesParam, parseSubAncestriesParam, formatPhenotypesParam, parsePhenotypesParam } from "./kpVariantSifter/variantSifterSearchUtils.js";
 import {
@@ -482,6 +487,16 @@ import {
     formatLiteratureSynthesisSummary,
     synthesizeVksLiteratureFindings,
 } from "./kpVariantSifter/variantSifterLiteratureEvidence.js";
+import {
+    describeVksSiDigestFindings,
+    fetchVksSiDataSummary,
+    formatVksSiSummaryMessage,
+} from "./kpVariantSifter/variantSifterSiDataSummary.js";
+import {
+    createVksLiteratureEvidenceActionResult,
+    createVksSiSummaryActionResult,
+    VKS_ACTION_RESULT_KIND_LITERATURE_EVIDENCE,
+} from "./kpVariantSifter/variantSifterActionResults.js";
 import { fetchRecombinationRate } from "./kpVariantSifter/variantSifterPlotShared.js";
 import {
     pickLeadVariantRow,
@@ -704,10 +719,14 @@ export default Vue.component("kp-variant-sifter", {
             exportSessionBusy: false,
             /** UI stubs until Si / LE data feeding is wired. */
             siDataSummaryReady: false,
-            /** Structured Si digest once feeding is wired (`qtlByGene`, etc.). */
+            /** Structured Si digest (Associations + GE reduction) for LE reuse. */
             siDataSummaryDigest: null,
+            /** Bedrock prose from Si summary (shown in LE Summary digest tab). */
+            siDataSummaryMessage: null,
             literatureEvidenceReady: false,
             literatureEvidenceState: emptyLiteratureEvidenceState(),
+            /** Successful reopenable Action Results (Si / LE). */
+            actionResults: [],
             /** Research modal panel id (`literatureEvidence` | null). */
             activeResearchPanel: null,
             workspaceGuideOpen: false,
@@ -3609,8 +3628,10 @@ export default Vue.component("kp-variant-sifter", {
             this.aiAssistantOpen = false;
             this.siDataSummaryReady = false;
             this.siDataSummaryDigest = null;
+            this.siDataSummaryMessage = null;
             this.literatureEvidenceReady = false;
             this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.actionResults = [];
             this.activeResearchPanel = null;
             this.lastAssociationsRegion = null;
             this.lastZoomedAssociationsRegion = null;
@@ -3706,6 +3727,13 @@ export default Vue.component("kp-variant-sifter", {
             this.assistantActionToken += 1;
             this.assistantState = emptyAssistantState();
             this.aiAssistantOpen = false;
+            this.siDataSummaryReady = false;
+            this.siDataSummaryDigest = null;
+            this.siDataSummaryMessage = null;
+            this.literatureEvidenceReady = false;
+            this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.actionResults = [];
+            this.activeResearchPanel = null;
             this.regionZoom = 0;
             this.regionZoomOut = 0;
             this.regionViewArea = 0;
@@ -6990,10 +7018,14 @@ export default Vue.component("kp-variant-sifter", {
             }
         },
         /**
-         * UI stub: Si data summary. Data feeding / model call comes next.
-         * Returns true so Literature evidence can treat stage 1 as complete.
+         * Si data summary: compact Associations + GE digest → Bedrock prose.
+         * Stores `siDataSummaryDigest` for Literature evidence reuse.
          */
-        async runGenerateSiDataSummaryAction({ silent = false, stepId } = {}) {
+        async runGenerateSiDataSummaryAction({
+            silent = false,
+            stepId,
+            force = false,
+        } = {}) {
             if (!this.searchSession) {
                 return false;
             }
@@ -7003,6 +7035,22 @@ export default Vue.component("kp-variant-sifter", {
                 this.searchSession.regionLabel ||
                 this.searchSession.phenotype?.description ||
                 "this locus";
+
+            // Reuse a completed Si run when LE nests this step (unless force).
+            if (
+                !force &&
+                this.siDataSummaryReady &&
+                this.siDataSummaryDigest?.leadVariant
+            ) {
+                this.markAssistantStepState(resolvedStepId, "done");
+                return true;
+            }
+
+            // Only bump the cancel token for user-initiated Si runs. Nested/silent
+            // calls from Literature evidence must not invalidate the parent token.
+            const actionToken = silent
+                ? this.assistantActionToken
+                : ++this.assistantActionToken;
             this.markAssistantStepState(resolvedStepId, "running");
             if (!silent) {
                 this.aiAssistantOpen = true;
@@ -7010,35 +7058,138 @@ export default Vue.component("kp-variant-sifter", {
                     ...this.assistantState,
                     activeTab: "request",
                     executing: true,
-                    executionProgressLabel: "Preparing Si data summary…",
+                    executionProgressLabel: "Building Si locus digest…",
                     threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
                         createAssistantStatusMessage(
-                            `Si data summary for ${regionLabel} — UI ready. Data feeding for the summary will be wired next.`,
+                            `Si data summary for ${regionLabel}: reducing Associations + GE, then summarizing.`,
                             { pending: true, isStepResult: true }
                         ),
                     ]),
                 };
             }
-            this.markAssistantStepState(resolvedStepId, "done");
+
+            const associationRows = applyAssociationsFilters(
+                this.associationsState?.rows || [],
+                this.associationsState?.filtersIndex
+            );
+            const genes = Array.isArray(this.genesState?.data)
+                ? this.genesState.data
+                : [];
+
+            let result;
+            try {
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executionProgressLabel: "Summarizing locus with Bedrock…",
+                    };
+                }
+                result = await fetchVksSiDataSummary({
+                    session: this.searchSession,
+                    region: this.searchSession.region,
+                    associationRows,
+                    genes,
+                    globalEnrichmentState: this.globalEnrichmentState,
+                    credibleSetsState: this.credibleSetsState,
+                    genomeBuild: VKS_DEFAULT_GENOME_BUILD,
+                });
+            } catch (error) {
+                console.warn("Variant Sifter Si data summary failed", error);
+                result = { ok: false, reason: "llm-error", error };
+            }
+            if (!silent && actionToken !== this.assistantActionToken) {
+                return false;
+            }
+
+            if (!result?.ok) {
+                const reason = result?.reason || "llm-error";
+                const message =
+                    reason === "no-data"
+                        ? "No association rows are available yet for a Si data summary."
+                        : reason === "no-ld"
+                          ? "LD scores for the lead variant were unavailable, so Si data summary could not be built."
+                          : result?.error?.message ||
+                            "Si data summary failed. Try again in a moment.";
+                // Keep a partial digest when Bedrock fails but reduction succeeded.
+                if (result?.digest) {
+                    this.siDataSummaryDigest = result.digest;
+                    this.siDataSummaryMessage = null;
+                    this.siDataSummaryReady = true;
+                }
+                this.markAssistantStepState(resolvedStepId, "error");
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            message,
+                            { isClarify: true }
+                        ),
+                    };
+                }
+                return Boolean(result?.digest);
+            }
+
+            this.siDataSummaryDigest = result.digest;
+            this.siDataSummaryMessage = formatVksSiSummaryMessage({
+                summary: result.summary,
+                recommendedNextSteps: result.recommendedNextSteps,
+            });
             this.siDataSummaryReady = true;
+            this.markAssistantStepState(resolvedStepId, "done");
+            let threadEntryId = null;
             if (!silent) {
+                const nextThreadEntries = replacePendingAssistantEntry(
+                    this.assistantState.threadEntries,
+                    this.siDataSummaryMessage
+                );
+                const resultEntry = [...nextThreadEntries]
+                    .reverse()
+                    .find(
+                        (entry) =>
+                            entry?.isStepResult &&
+                            !entry.pending &&
+                            String(entry.text || "").trim() === this.siDataSummaryMessage
+                    );
+                threadEntryId = resultEntry?.id || null;
                 this.assistantState = {
                     ...this.assistantState,
                     executing: false,
                     executionProgressLabel: "",
-                    threadEntries: replacePendingAssistantEntry(
-                        this.assistantState.threadEntries,
-                        `Si data summary placeholder for ${regionLabel} is ready. We’ll discuss which workspace data feeds the summary next.`
-                    ),
-                };
-            } else if (this.assistantState.executing) {
-                this.assistantState = {
-                    ...this.assistantState,
-                    executing: false,
-                    executionProgressLabel: "",
+                    threadEntries: nextThreadEntries,
                 };
             }
+            this.recordActionResult(
+                createVksSiSummaryActionResult(this.siDataSummaryMessage, {
+                    threadEntryId,
+                })
+            );
             return true;
+        },
+        recordActionResult(entry) {
+            if (!entry) {
+                return;
+            }
+            this.actionResults = [...(this.actionResults || []), entry];
+        },
+        clearLiteratureEvidenceActionResults() {
+            this.actionResults = (this.actionResults || []).filter(
+                (entry) => entry?.kind !== VKS_ACTION_RESULT_KIND_LITERATURE_EVIDENCE
+            );
+        },
+        onOpenActionResult(entry) {
+            if (!entry || entry.kind !== VKS_ACTION_RESULT_KIND_LITERATURE_EVIDENCE) {
+                return;
+            }
+            if (
+                !this.literatureEvidenceState?.loaded &&
+                !this.literatureEvidenceState?.loading
+            ) {
+                return;
+            }
+            this.openLiteratureEvidencePanel();
         },
         openLiteratureEvidencePanel() {
             this.activeResearchPanel = "literatureEvidence";
@@ -7057,6 +7208,33 @@ export default Vue.component("kp-variant-sifter", {
             }
             const resolvedStepId =
                 stepId || this.researchActionStepId(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+
+            // Already generated for this search — just reopen the panel.
+            if (
+                this.literatureEvidenceState.loaded &&
+                !this.literatureEvidenceState.loading &&
+                !this.literatureEvidenceState.synthesizing &&
+                !this.literatureEvidenceState.kgLoading
+            ) {
+                this.openLiteratureEvidencePanel();
+                this.markAssistantStepState(resolvedStepId, "done");
+                if (!silent) {
+                    this.aiAssistantOpen = true;
+                    this.assistantState = {
+                        ...this.assistantState,
+                        threadEntries: appendAssistantEntries(
+                            this.assistantState.threadEntries,
+                            [
+                                createAssistantStepMessage(
+                                    "Literature evidence for this locus is already available — reopening the panel."
+                                ),
+                            ]
+                        ),
+                    };
+                }
+                return true;
+            }
+
             const regionLabel =
                 this.searchSession.regionLabel ||
                 this.searchSession.phenotype?.description ||
@@ -7068,6 +7246,7 @@ export default Vue.component("kp-variant-sifter", {
             const actionToken = ++this.assistantActionToken;
             this.markAssistantStepState(resolvedStepId, "running");
             this.openLiteratureEvidencePanel();
+            this.clearLiteratureEvidenceActionResults();
             this.literatureEvidenceState = {
                 ...emptyLiteratureEvidenceState(),
                 loading: true,
@@ -7206,6 +7385,10 @@ export default Vue.component("kp-variant-sifter", {
                 tissuesSearched: result.tissuesSearched,
                 query: result.query,
             });
+            const siDigest = this.siDataSummaryDigest;
+            const digestFindings = siDigest
+                ? describeVksSiDigestFindings(siDigest)
+                : [];
             this.literatureEvidenceState = {
                 ...emptyLiteratureEvidenceState(),
                 loaded: true,
@@ -7220,7 +7403,8 @@ export default Vue.component("kp-variant-sifter", {
                 highlightTerms,
                 pubmedHits,
                 geneReasons: result.geneReasons || [],
-                usedLocusDigest: Boolean(this.siDataSummaryDigest),
+                digestFindings,
+                usedLocusDigest: Boolean(siDigest?.leadVariant),
                 papers: result.papers || [],
                 totalCount: result.totalCount,
                 progressLabel: "Stage 3/4: Extracting evidences…",
@@ -7345,6 +7529,14 @@ export default Vue.component("kp-variant-sifter", {
                     executionProgressLabel: "",
                 };
             }
+            this.recordActionResult(
+                createVksLiteratureEvidenceActionResult({
+                    paperCount: Array.isArray(this.literatureEvidenceState.papers)
+                        ? this.literatureEvidenceState.papers.length
+                        : null,
+                    pubmedHitTotal: this.literatureEvidenceState.pubmedHits?.total,
+                })
+            );
             return true;
         },
         onOpenCorrelatedPhenotype(phenotype) {

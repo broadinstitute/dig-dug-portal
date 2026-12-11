@@ -259,15 +259,25 @@ export function collectSiDigestPubmedTissues(digest, { genes = null } = {}) {
             ? new Set(genes.map((g) => String(g || "").trim()).filter(Boolean))
             : null;
     const tissues = [];
+    const pushTissue = (tissue, gene = null) => {
+        if (!tissue) {
+            return;
+        }
+        const geneName = String(gene || "").trim();
+        if (geneFilter && geneName && !geneFilter.has(geneName)) {
+            return;
+        }
+        tissues.push(tissue);
+    };
     (digest?.qtlByGene || []).forEach((entry) => {
-        if (!entry?.tissue) {
-            return;
-        }
-        const gene = String(entry.gene || "").trim();
-        if (geneFilter && gene && !geneFilter.has(gene)) {
-            return;
-        }
-        tissues.push(entry.tissue);
+        pushTissue(entry?.tissue, entry?.gene);
+    });
+    // Si digest GE block (phenotype-level top enrichments).
+    (digest?.topEnrichments || []).forEach((entry) => {
+        pushTissue(entry?.tissue, null);
+    });
+    (digest?.geRelevance?.relevantTissues || []).forEach((tissue) => {
+        pushTissue(tissue, null);
     });
     return normalizePubmedTissueList(tissues);
 }
@@ -417,6 +427,22 @@ export function resolveVksLiteratureGenePlan({
         }
         const tissue = normalizePubmedTissueLabel(entry.tissue) || "tissue";
         addReason(name, `Si/QTL digest (${tissue})`);
+    });
+
+    const digestLead = siDigest?.leadVariant || null;
+    (digestLead?.consequenceGenes || []).forEach((name) => {
+        addReason(String(name || "").trim(), "Si digest: exon overlap with lead");
+    });
+    (digestLead?.nearestGenes || []).forEach((name) => {
+        addReason(String(name || "").trim(), "Si digest: nearest gene to lead");
+    });
+    (siDigest?.highLdCluster?.missenseVariants || []).forEach((variant) => {
+        (variant?.consequenceGenes || []).forEach((name) => {
+            addReason(
+                String(name || "").trim(),
+                "Si digest: missense in high-LD cluster"
+            );
+        });
     });
 
     const lead = pickLeadAssociationRow(associationRows);

@@ -10,7 +10,7 @@ const VKS_SI_DATA_SUMMARY_ACTION = {
     id: VKS_SI_DATA_SUMMARY_ACTION_ID,
     label: "Si data summary",
     description:
-        "Optional. Build a Super-intelligent (Si) data summary for the active locus from loaded workspace evidence. Data inputs will be wired next; the Tools menu and Actions entry are available now.",
+        "Optional. Builds a compact Associations + Global enrichment locus digest (lead/LD cluster, top phenotype enrichments — not raw rows or annotation intervals), then summarizes with Bedrock. The structured digest is reused by Literature evidence.",
     runnable: true,
     autoOnSearch: false,
     examples: [
@@ -25,7 +25,7 @@ const VKS_LITERATURE_EVIDENCE_ACTION = {
     id: VKS_LITERATURE_EVIDENCE_ACTION_ID,
     label: "Literature evidence",
     description:
-        "Optional. Runs Si data summary first, then searches PubMed for phenotype AND (locus genes|lead variant) AND (GE/Si tissues), then uses Bedrock to extract grounded claims, excerpts, and gaps into Actions.",
+        "Optional. Runs Si data summary first (Associations + GE digest), then searches PubMed for phenotype AND (locus genes|lead variant) AND (GE/Si tissues), then uses Bedrock for claims/excerpts/gaps and a knowledge-graph network in the Literature evidence panel.",
     runnable: true,
     autoOnSearch: false,
     examples: [
