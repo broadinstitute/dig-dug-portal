@@ -77,7 +77,8 @@ new Vue({
                             linkUrl: "/mcp-server.html",
                             bgImage: "https://hugeampkpncms.org/sites/default/files/images/pankbase/pkb-landing-mcp-llmgen.png",
                             type: "medium",
-                            comingSoon: false
+                            comingSoon: false,
+                            new: true
                         }
                     ],[
                         /*
