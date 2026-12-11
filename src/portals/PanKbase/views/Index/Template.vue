@@ -56,6 +56,7 @@
                 </div>
                 <div v-for="row in $parent.content.resources.rows" class="section-items">
                     <div v-for="item in row" class="section-item" :class="[item.type, item.comingSoon ? 'soon' : '']">
+                        <div v-if="!!item.new" class="new-banner">NEW</div>
                         <div class="item-copy" style="justify-content: space-between">
                             <div>
                                 <div class="item-title">{{ item.title }}</div>
@@ -281,6 +282,7 @@
     border: 1px solid #eee;
     flex: 1;
     position: relative;
+    overflow: hidden;
 }
 .item-copy {
     width: -webkit-fill-available;
@@ -513,5 +515,19 @@
 }
 .hide-box {
     display: none !important;
+}
+.new-banner {
+position: absolute;
+top: 17px;
+right: -25px;
+width: 150px;
+padding: 4px 0;
+background-color: var(--pkb-primary-green);
+color: #ffffff;
+font-weight: bold;
+line-height: 1.2;
+text-align: center;
+transform: rotate(35deg);
+box-shadow: 0 2px 6px rgba(20, 22, 30, 0.18);
 }
 </style>
