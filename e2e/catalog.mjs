@@ -119,9 +119,13 @@ export const PAGES = [
   { id: 'liger', path: '/liger.html' },
   { id: 'pigean_method', path: '/pigean-method.html', landmark: '.pigean-method-page' },
   { id: 'eaggl', path: '/EAGGL.html' },
-  // The GP2 browser workspace, rendered once the session's phenotypes load from BioIndex
-  // (api/portal/phenotypes); without them the page stays on "Loading phenotypes…".
-  { id: 'gp2browser', path: '/gp2browser.html', landmark: '.kp-variant-sifter-workspace', needsLiveData: true },
+  // Standalone GP2 Browser page removed from vue.config.js (ships from gp2targets).
+  {
+    id: 'gp2browser',
+    path: '/gp2browser.html',
+    landmark: '.kp-variant-sifter-workspace',
+    skip: 'standalone page disabled; GP2 Browser lives in gp2targets',
+  },
   { id: 'pegasus', path: '/pegasus.html' },
   { id: 'bottomline', path: '/bottom-line.html' },
   { id: 'birds', path: '/birds.html' },

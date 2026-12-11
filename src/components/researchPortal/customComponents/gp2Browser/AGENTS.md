@@ -21,9 +21,9 @@ A **thin shell** over KP Variant Sifter:
 | Piece | Location |
 |-------|----------|
 | Shell component | [`../GP2Browser.vue`](../GP2Browser.vue) |
-| Standalone page | [`src/views/GP2Browser/`](../../../../views/GP2Browser/) → `/gp2browser.html` |
+| Standalone page | **Disabled** in dig-dug-portal (`vue.config.js`); live app is the **gp2targets** repo/domain |
 | Research section id | `"GP2Browser"` in `ResearchSectionComponents.vue` |
-| Vue CLI page | `vue.config.js` → `pages.gp2browser` |
+| Vue CLI page | Removed from `pages` — do not re-enable without product sign-off |
 
 Do **not** copy the whole `kpVariantSifter/` tree into `gp2Browser/`. However, **never modify a file that is shared with KP Variant Sifter (`kpVariantSifter/`) or any other project** for GP2-specific changes. Whenever a file to be altered is shared with another project, create a new GP2-specific component/module under `gp2Browser/` (named `GP2Browser*` / `gp2Browser*`), wire it into `GP2Browser.vue`, and leave the original shared file untouched.
 
@@ -31,10 +31,9 @@ Do **not** copy the whole `kpVariantSifter/` tree into `gp2Browser/`. However, *
 
 ## Local run
 
-Same as portal Quick Start (`npm install`, `npm run watch`). Open the built page:
+**Standalone `/gp2browser.html` is disabled** in this repo. Run the GP2 Browser from **gp2targets** (its own domain/dev server).
 
-- Standalone: `/gp2browser.html` (or `http://localhost:<port>/gp2browser.html` under watch)
-- Research embed: use a research page whose section type is `GP2Browser`
+Research embed (if a research page still uses section type `GP2Browser`): portal Quick Start (`npm install`, `npm run watch`), then open that research page.
 
 BioIndex host for research/VS/GP2 shells that call `uiUtils.biDomain()`:
 
