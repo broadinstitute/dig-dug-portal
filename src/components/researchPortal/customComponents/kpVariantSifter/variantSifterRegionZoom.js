@@ -17,6 +17,50 @@ export const VKS_REGION_ZOOM_SLIDER_SNAP = 10;
 export const VKS_REGION_VIEW_AREA_MIN = -100;
 export const VKS_REGION_VIEW_AREA_MAX = 100;
 
+/** Narrowest focused viewing window from the Region zoom slider. */
+export const VKS_ZOOM_MIN_WIDTH_BP = 10000;
+
+/**
+ * Focused windows at or below this width refetch full (undownsampled)
+ * association data for the viewing region.
+ */
+export const VKS_ZOOM_FULL_DATA_MAX_WIDTH_BP = 100000;
+
+/** Whether a focused viewing width should load full association rows. */
+export function shouldRefetchFullAssociationsForViewWidth(widthBp) {
+    const width = Number(widthBp);
+    return (
+        Number.isFinite(width) &&
+        width > 0 &&
+        width <= VKS_ZOOM_FULL_DATA_MAX_WIDTH_BP
+    );
+}
+
+/**
+ * Max `regionZoom` so the visible window stays at least `minWidthBp` wide.
+ * Uses the same width math as {@link computeVisibleWindowWidth}:
+ * visible ≈ distance × (1 − zoom/100).
+ */
+export function maxRegionZoomForRegionWidth(
+    regionWidthBp,
+    { minWidthBp = VKS_ZOOM_MIN_WIDTH_BP, maxZoom = VKS_REGION_ZOOM_MAX } = {}
+) {
+    const distance = Number(regionWidthBp);
+    const minWidth = Number(minWidthBp);
+    if (!Number.isFinite(distance) || distance <= 0) {
+        return VKS_REGION_ZOOM_MIN;
+    }
+    if (!Number.isFinite(minWidth) || minWidth <= 0 || distance <= minWidth) {
+        return VKS_REGION_ZOOM_MIN;
+    }
+    const maxAllowed = Math.floor(100 * (1 - minWidth / distance));
+    const cappedMax = Math.max(
+        VKS_REGION_ZOOM_MIN,
+        Math.min(VKS_REGION_ZOOM_MAX, Math.round(maxZoom))
+    );
+    return Math.max(VKS_REGION_ZOOM_MIN, Math.min(cappedMax, maxAllowed));
+}
+
 function clampSliderZoomOut(value) {
     const zoomOut = Number(value);
     if (!Number.isFinite(zoomOut)) {
@@ -39,7 +83,9 @@ export function zoomFromSliderValue(sliderValue, { snap = false } = {}) {
 
     if (value > 0) {
         return {
-            regionZoom: VKS_REGION_ZOOM_MAX,
+            regionZoom: clampRegionZoom(
+                Math.round((value / 100) * VKS_REGION_ZOOM_MAX)
+            ),
             regionZoomOut: 0,
         };
     }
@@ -50,10 +96,7 @@ export function zoomFromSliderValue(sliderValue, { snap = false } = {}) {
     };
 }
 
-/**
- * Snap near-center slider values to 0 for a stable no-zoom detent,
- * and snap positive zoom-in values to 100% (VKS_REGION_ZOOM_SLIDER_MAX).
- */
+/** Snap near-center slider values to 0 for a stable no-zoom detent. */
 export function snapZoomSliderValue(
     sliderValue,
     snapThreshold = VKS_REGION_ZOOM_SLIDER_SNAP
@@ -62,9 +105,6 @@ export function snapZoomSliderValue(
     const threshold = Math.max(0, Math.round(Number(snapThreshold) || 0));
     if (Math.abs(value) <= threshold) {
         return 0;
-    }
-    if (value > threshold) {
-        return VKS_REGION_ZOOM_SLIDER_MAX;
     }
     return value;
 }
@@ -77,7 +117,7 @@ export function sliderValueFromZoom(regionZoom = 0, regionZoomOut = 0) {
 
     const zoomIn = clampRegionZoom(regionZoom);
     if (zoomIn > 0) {
-        return VKS_REGION_ZOOM_SLIDER_MAX;
+        return Math.round((zoomIn / VKS_REGION_ZOOM_MAX) * 100);
     }
 
     return 0;
@@ -117,12 +157,16 @@ export function computeVisibleRegion(searchRegion, regionZoom = 0, regionViewAre
     };
 }
 
-export function clampRegionZoom(value) {
+export function clampRegionZoom(value, { maxZoom = VKS_REGION_ZOOM_MAX } = {}) {
     const zoom = Number(value);
     if (!Number.isFinite(zoom) || zoom <= 0) {
         return VKS_REGION_ZOOM_MIN;
     }
-    return VKS_REGION_ZOOM_MAX;
+    const cappedMax = Math.max(
+        VKS_REGION_ZOOM_MIN,
+        Math.min(VKS_REGION_ZOOM_MAX, Math.round(Number(maxZoom) || VKS_REGION_ZOOM_MAX))
+    );
+    return Math.max(VKS_REGION_ZOOM_MIN, Math.min(cappedMax, Math.round(zoom)));
 }
 
 export function clampRegionViewArea(value) {

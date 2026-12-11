@@ -41,7 +41,7 @@ export const VKS_DEFAULT_ZOOM_OUT_EXPAND_BP = 150000;
  * Maximum width (bp) of the active region used to load association rows.
  * Wider windows can exhaust browser memory in dense loci.
  */
-export const VKS_MAX_ACTIVE_REGION_WIDTH_BP = 500000;
+export const VKS_MAX_ACTIVE_REGION_WIDTH_BP = 1000000;
 
 /** Region zoom out: 0 = search locus width; 100 = fully expanded to limit. */
 export const VKS_REGION_ZOOM_OUT_MIN = 0;
@@ -93,6 +93,48 @@ export function clampRegionToMaxWidth(
         start: Math.max(0, center - half),
         end: center + half,
     };
+}
+
+/**
+ * Grow a region toward `targetWidthBp` while preserving its center.
+ * Already-wider regions are left unchanged (not shrunk).
+ */
+export function expandRegionToWidth(region, targetWidthBp) {
+    if (!region) {
+        return null;
+    }
+
+    const width = computeRegionWidth(region);
+    const target = Math.round(Number(targetWidthBp));
+    if (!Number.isFinite(width) || width <= 0) {
+        return { ...region, start: Number(region.start), end: Number(region.end) };
+    }
+    if (!Number.isFinite(target) || target <= 0 || width >= target) {
+        return { ...region, start: Number(region.start), end: Number(region.end) };
+    }
+
+    const center = Math.round((Number(region.start) + Number(region.end)) / 2);
+    const half = Math.floor(target / 2);
+    return {
+        ...region,
+        chr: region.chr,
+        start: Math.max(0, center - half),
+        end: center + half,
+    };
+}
+
+/** Compact bp width label for the Region zoom handle (e.g. "85 kb", "1.2 Mb"). */
+export function formatRegionWidthLabel(widthBp) {
+    const width = Number(widthBp);
+    if (!Number.isFinite(width) || width <= 0) {
+        return "0 kb";
+    }
+    if (width >= 1000000) {
+        const mb = width / 1000000;
+        const rounded = mb >= 10 ? Math.round(mb) : Math.round(mb * 10) / 10;
+        return `${rounded} Mb`;
+    }
+    return `${Math.max(1, Math.round(width / 1000))} kb`;
 }
 
 function formatRegionCoords(region) {

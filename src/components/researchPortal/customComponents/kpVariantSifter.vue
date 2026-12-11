@@ -32,16 +32,24 @@
                 class="vks-header-controls"
                 :region-zoom="regionZoom"
                 :region-zoom-out="regionZoomOut"
-                :zoom-out-at-limit="zoomOutAtLimit"
+                :zoom-out-disabled="zoomOutDisabled"
+                :max-region-zoom-out="maxRegionZoomOut"
+                :view-region-width-bp="viewRegionWidthBp"
+                :raw-data-zoom="isRawDataZoomView"
                 :region-view-area="regionViewArea"
                 :data-table-open="dataTableOpen"
+                :download-manager-open="downloadManagerOpen"
                 :ai-assistant-open="aiAssistantOpen"
                 :settings-open="settingsOpen"
+                :sections="visibleSections"
+                :open-drawer-id="openDrawerId"
                 @update:regionZoom="onRegionZoomUpdate"
                 @update:regionZoomOut="onRegionZoomOutUpdate"
                 @zoom-slider-commit="onRegionZoomSliderCommit"
                 @update:dataTableOpen="dataTableOpen = $event"
+                @toggle-download-manager="downloadManagerOpen = !downloadManagerOpen"
                 @toggle-assistant="aiAssistantOpen = !aiAssistantOpen"
+                @open-section="onOpenSectionDrawer"
                 @toggle-settings="settingsOpen = !settingsOpen"
             />
         </header>
@@ -150,67 +158,64 @@
                     @open-correlated-phenotype="onOpenCorrelatedPhenotype"
                 />
             </div>
-            <div v-if="canvasActive" class="vks-drawer-rail-slot">
-                <VariantSifterSectionDrawers
-                    :sections="visibleSections"
-                    :open-drawer-id="openDrawerId"
-                    :search-session="searchSession"
-                    :project-id="projectId"
-                    :associations-state="associationsState"
-                    :plot-overlays-state="plotOverlaysState"
-                    :plot-markers="plotMarkersState"
-                    :credible-sets-state="credibleSetsState"
-                    :credible-set-pill-colors="credibleSetPillColors"
-                    :genes-state="genesState"
-                    :global-enrichment-state="globalEnrichmentState"
-                    :v2g-state="v2gState"
-                    :s2g-state="s2gState"
-                    :mapping-state="mappingState"
-                    :workspace-mapping-filter="workspaceMappingFilter"
-                    :view-region="viewRegion"
-                    :utils="utilsBox"
-                    :region-load-progress-active="regionLoadProgress.active"
-                    :rail-pinned="chromePinned"
-                    :rail-pin-style="pinnedChromeStyle.drawer"
-                    @toggle-drawer="onToggleDrawer"
-                    @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
-                    @toggle-star-variant="onToggleStarVariant"
-                    @set-reference-variant="onSetReferenceVariant"
-                    @toggle-association-ancestry="onToggleAssociationAncestry"
-                    @add-credible-set="onAddCredibleSet"
-                    @remove-credible-set="onRemoveCredibleSet"
-                    @update:credibleSetsPanelFilters="onCredibleSetsPanelFiltersUpdate"
-                    @update:genesSelectedTypes="onGenesSelectedTypesUpdate"
-                    @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
-                    @update:geEnabledMutedAnnotationTissues="
-                        onGeEnabledMutedAnnotationTissuesUpdate
-                    "
-                    @update:geDisabledAnnotationTissues="
-                        onGeDisabledAnnotationTissuesUpdate
-                    "
-                    @update:geSelectedAnnotations="onGeSelectedAnnotationsUpdate"
-                    @update:geTissueTrackSort="onGeTissueTrackSortUpdate"
-                    @update:geTrackPValueMax="onGeTrackPValueMaxUpdate"
-                    @update:geSelectedMethods="onGeSelectedMethodsUpdate"
-                    @update:geSelectedSources="onGeSelectedSourcesUpdate"
-                    @update:mappingState="onMappingStateUpdate"
-                    @update:workspaceFilterActive="onWorkspaceFilterActiveUpdate"
-                    @remove-mapping-category="onRemoveMappingCategory"
-                    @update:v2gSelectedTissues="onV2gSelectedTissuesUpdate"
-                    @update:v2gDeselectedMethods="onV2gDeselectedMethodsUpdate"
-                    @update:v2gDeselectedGenes="onV2gDeselectedGenesUpdate"
-                    @update:v2gDeselectedTissues="onV2gDeselectedTissuesUpdate"
-                    @update:v2gDeselectedBiosamples="onV2gDeselectedBiosamplesUpdate"
-                    @update:v2gSelectedLinks="onV2gSelectedLinksUpdate"
-                    @update:v2gViewMode="onV2gViewModeUpdate"
-                    @load-s2g="onS2gLoad"
-                    @clear-s2g="onS2gClear"
-                    @update:s2gDeselectedMethods="onS2gDeselectedMethodsUpdate"
-                    @update:s2gDeselectedGenes="onS2gDeselectedGenesUpdate"
-                    @update:s2gSelectedLinks="onS2gSelectedLinksUpdate"
-                />
-            </div>
         </div>
+
+        <VariantSifterSectionDrawers
+            :sections="visibleSections"
+            :open-drawer-id="openDrawerId"
+            :search-session="searchSession"
+            :project-id="projectId"
+            :associations-state="associationsState"
+            :plot-overlays-state="plotOverlaysState"
+            :plot-markers="plotMarkersState"
+            :credible-sets-state="credibleSetsState"
+            :credible-set-pill-colors="credibleSetPillColors"
+            :genes-state="genesState"
+            :global-enrichment-state="globalEnrichmentState"
+            :v2g-state="v2gState"
+            :s2g-state="s2gState"
+            :mapping-state="mappingState"
+            :workspace-mapping-filter="workspaceMappingFilter"
+            :view-region="viewRegion"
+            :utils="utilsBox"
+            :region-load-progress-active="regionLoadProgress.active"
+            @close="onCloseSectionPanel"
+            @update:associationsFiltersIndex="onAssociationsFiltersIndexUpdate"
+            @toggle-star-variant="onToggleStarVariant"
+            @set-reference-variant="onSetReferenceVariant"
+            @toggle-association-ancestry="onToggleAssociationAncestry"
+            @add-credible-set="onAddCredibleSet"
+            @remove-credible-set="onRemoveCredibleSet"
+            @update:credibleSetsPanelFilters="onCredibleSetsPanelFiltersUpdate"
+            @update:genesSelectedTypes="onGenesSelectedTypesUpdate"
+            @update:geEnabledMutedAnnotations="onGeEnabledMutedAnnotationsUpdate"
+            @update:geEnabledMutedAnnotationTissues="
+                onGeEnabledMutedAnnotationTissuesUpdate
+            "
+            @update:geDisabledAnnotationTissues="
+                onGeDisabledAnnotationTissuesUpdate
+            "
+            @update:geSelectedAnnotations="onGeSelectedAnnotationsUpdate"
+            @update:geTissueTrackSort="onGeTissueTrackSortUpdate"
+            @update:geTrackPValueMax="onGeTrackPValueMaxUpdate"
+            @update:geSelectedMethods="onGeSelectedMethodsUpdate"
+            @update:geSelectedSources="onGeSelectedSourcesUpdate"
+            @update:mappingState="onMappingStateUpdate"
+            @update:workspaceFilterActive="onWorkspaceFilterActiveUpdate"
+            @remove-mapping-category="onRemoveMappingCategory"
+            @update:v2gSelectedTissues="onV2gSelectedTissuesUpdate"
+            @update:v2gDeselectedMethods="onV2gDeselectedMethodsUpdate"
+            @update:v2gDeselectedGenes="onV2gDeselectedGenesUpdate"
+            @update:v2gDeselectedTissues="onV2gDeselectedTissuesUpdate"
+            @update:v2gDeselectedBiosamples="onV2gDeselectedBiosamplesUpdate"
+            @update:v2gSelectedLinks="onV2gSelectedLinksUpdate"
+            @update:v2gViewMode="onV2gViewModeUpdate"
+            @load-s2g="onS2gLoad"
+            @clear-s2g="onS2gClear"
+            @update:s2gDeselectedMethods="onS2gDeselectedMethodsUpdate"
+            @update:s2gDeselectedGenes="onS2gDeselectedGenesUpdate"
+            @update:s2gSelectedLinks="onS2gSelectedLinksUpdate"
+        />
 
         <VariantSifterRegionLoadBubble
             :progress="regionLoadProgress"
@@ -224,6 +229,14 @@
             :exporting="exportSessionBusy"
             @close="exportSessionOpen = false"
             @export="onExportSessionConfirm"
+        />
+
+        <VariantSifterResearchModal
+            :panel-id="activeResearchPanel"
+            :literature-evidence-state="literatureEvidenceState"
+            :region-label="searchSession && searchSession.regionLabel"
+            @close="activeResearchPanel = null"
+            @find-literature-evidence="onFindLiteratureEvidenceFromPanel"
         />
 
         <VariantSifterSettingsPanel
@@ -243,6 +256,14 @@
             @update:suggestActionsAfterUserAction="onSuggestActionsAfterUserActionUpdate"
             @update:refetchAssociationsOnZoom="onRefetchAssociationsOnZoomUpdate"
         />
+
+        <VariantSifterDownloadManager
+            :open="downloadManagerOpen"
+            :visible-section-ids="visibleSectionIds"
+            :section-registry="sections"
+            :snapshot="downloadManagerSnapshot"
+            @close="downloadManagerOpen = false"
+        />
     </div>
 </template>
 
@@ -257,9 +278,11 @@ import VariantSifterViewportControls from "./kpVariantSifter/VariantSifterViewpo
 import VariantSifterCanvas from "./kpVariantSifter/VariantSifterCanvas.vue";
 import VariantSifterSectionDrawers from "./kpVariantSifter/VariantSifterSectionDrawers.vue";
 import VariantSifterAiAssistantPanel from "./kpVariantSifter/VariantSifterAiAssistantPanel.vue";
+import VariantSifterResearchModal from "./kpVariantSifter/VariantSifterResearchModal.vue";
 import VariantSifterExportSessionModal from "./kpVariantSifter/VariantSifterExportSessionModal.vue";
 import VariantSifterRegionLoadBubble from "./kpVariantSifter/VariantSifterRegionLoadBubble.vue";
 import VariantSifterSettingsPanel from "./kpVariantSifter/VariantSifterSettingsPanel.vue";
+import VariantSifterDownloadManager from "./kpVariantSifter/VariantSifterDownloadManager.vue";
 import { VARIANT_SIFTER_SECTIONS } from "./kpVariantSifter/variantSifterSections.js";
 import {
     defaultVisibleSectionIds,
@@ -303,6 +326,8 @@ import {
 import {
     clampRegionZoom,
     clampRegionViewArea,
+    maxRegionZoomForRegionWidth,
+    shouldRefetchFullAssociationsForViewWidth,
     sliderValueFromZoom,
     zoomFromSliderValue,
     VKS_REGION_ZOOM_SLIDER_MAX,
@@ -312,17 +337,19 @@ import {
     cloneGenomicRegion,
     computeActiveRegion,
     computeFetchGaps,
+    computeRegionWidth,
     computeViewRegion,
     clampRegionViewportForDataLimit,
     filterAssociationRowsInRegion,
     filterGenesInRegion,
     genomicRegionsEqual,
-    isRegionZoomOutBlocked,
+    computeMaxRegionZoomOutForDataWidth,
     mergeAssociationRowsByVariantAndAncestry,
     mergeGenesByName,
     mergeRecombData,
     resolveActiveDataRegion,
-    resolveZoomOutLimitRegion,
+    expandRegionToWidth,
+    VKS_MAX_ACTIVE_REGION_WIDTH_BP,
     trimRecombData,
     unionGenomicRegions,
     activeRegionTrimmedMessage,
@@ -442,7 +469,19 @@ import {
 import {
     findAssistantAction,
     matchVksAssistantRequest,
+    VKS_LITERATURE_EVIDENCE_ACTION_ID,
+    VKS_SI_DATA_SUMMARY_ACTION_ID,
 } from "./kpVariantSifter/variantSifterAssistantActionCatalog.js";
+import {
+    buildVksLiteratureHighlightTerms,
+    buildVksPubmedHitsSummary,
+    emptyLiteratureEvidenceState,
+    extractVksLiteratureKnowledgeGraph,
+    fetchVksLiteraturePapers,
+    formatLiteraturePapersSummary,
+    formatLiteratureSynthesisSummary,
+    synthesizeVksLiteratureFindings,
+} from "./kpVariantSifter/variantSifterLiteratureEvidence.js";
 import { fetchRecombinationRate } from "./kpVariantSifter/variantSifterPlotShared.js";
 import {
     pickLeadVariantRow,
@@ -501,6 +540,7 @@ function emptyAssociationsState() {
         error: null,
         ldError: null,
         rows: [],
+        totalRawCount: 0,
         index: null,
         query: null,
         filtersIndex: createFiltersIndex(),
@@ -594,9 +634,11 @@ export default Vue.component("kp-variant-sifter", {
         VariantSifterCanvas,
         VariantSifterSectionDrawers,
         VariantSifterAiAssistantPanel,
+        VariantSifterResearchModal,
         VariantSifterExportSessionModal,
         VariantSifterRegionLoadBubble,
         VariantSifterSettingsPanel,
+        VariantSifterDownloadManager,
     },
     data() {
         return {
@@ -605,6 +647,7 @@ export default Vue.component("kp-variant-sifter", {
             suggestActionsAfterUserAction: false,
             refetchAssociationsOnZoom: true,
             settingsOpen: false,
+            downloadManagerOpen: false,
             canvasActive: false,
             welcomeOpen: true,
             searchSession: null,
@@ -659,6 +702,14 @@ export default Vue.component("kp-variant-sifter", {
             lastS2gRegion: null,
             exportSessionOpen: false,
             exportSessionBusy: false,
+            /** UI stubs until Si / LE data feeding is wired. */
+            siDataSummaryReady: false,
+            /** Structured Si digest once feeding is wired (`qtlByGene`, etc.). */
+            siDataSummaryDigest: null,
+            literatureEvidenceReady: false,
+            literatureEvidenceState: emptyLiteratureEvidenceState(),
+            /** Research modal panel id (`literatureEvidence` | null). */
+            activeResearchPanel: null,
             workspaceGuideOpen: false,
             chromePinned: false,
             headerHeightPx: 53,
@@ -693,6 +744,30 @@ export default Vue.component("kp-variant-sifter", {
             return this.sections.filter((section) =>
                 isSectionVisible(this.visibleSectionIds, section.id)
             );
+        },
+        downloadManagerSnapshot() {
+            const associationRows = applyAssociationsFilters(
+                this.associationsState?.rows || [],
+                this.associationsState?.filtersIndex
+            );
+            return {
+                associationRows,
+                associationsState: this.associationsState,
+                credibleSetsState: this.credibleSetsState,
+                globalEnrichmentState: this.globalEnrichmentState,
+                genesState: this.genesState,
+                v2gState: this.v2gState,
+                s2gState: this.s2gState,
+                searchSession: this.searchSession,
+                region: this.searchSession?.region || null,
+                regionZoom: this.regionZoom,
+                regionZoomOut: this.regionZoomOut,
+                regionViewArea: this.regionViewArea,
+                regionShiftBp: this.regionShiftBp,
+                plotOverlaysState: this.plotOverlaysState,
+                plotMarkersState: this.plotMarkersState,
+                visibleRegion: this.viewRegion || null,
+            };
         },
         exportSessionDefaultFilename() {
             if (!this.searchSession) {
@@ -768,19 +843,33 @@ export default Vue.component("kp-variant-sifter", {
             if (!this.searchSession?.region) {
                 return null;
             }
-            return resolveZoomOutLimitRegion(
+            // Zoom-out may expand the active locus up to the searchable max width.
+            return expandRegionToWidth(
                 this.searchSession.region,
-                this.searchSession.regionExpandBp
+                VKS_MAX_ACTIVE_REGION_WIDTH_BP
             );
         },
-        zoomOutAtLimit() {
+        /** Search locus already at the max searchable width — no zoom-out direction. */
+        zoomOutDisabled() {
             if (!this.searchSession?.region) {
                 return true;
             }
-            return isRegionZoomOutBlocked(
+            return (
+                computeRegionWidth(this.searchSession.region) >=
+                VKS_MAX_ACTIVE_REGION_WIDTH_BP
+            );
+        },
+        /**
+         * Largest zoom-out slider magnitude (0–100) that stays within the data
+         * width cap. 0 when zoom-out is disabled.
+         */
+        maxRegionZoomOut() {
+            if (this.zoomOutDisabled || !this.searchSession?.region) {
+                return 0;
+            }
+            return computeMaxRegionZoomOutForDataWidth(
                 this.searchSession.region,
                 this.regionShiftBp,
-                this.regionZoomOut,
                 this.zoomOutLimitRegion
             );
         },
@@ -795,6 +884,15 @@ export default Vue.component("kp-variant-sifter", {
                 this.regionViewArea,
                 this.regionZoomOut,
                 this.zoomOutLimitRegion
+            );
+        },
+        viewRegionWidthBp() {
+            return computeRegionWidth(this.viewRegion);
+        },
+        isRawDataZoomView() {
+            return (
+                this.regionZoom > 0 &&
+                shouldRefetchFullAssociationsForViewWidth(this.viewRegionWidthBp)
             );
         },
         credibleSetDotColors() {
@@ -858,22 +956,23 @@ export default Vue.component("kp-variant-sifter", {
         async fetchFormattedGwasCeAssociationRows(
             session,
             region = null,
-            { downsample = true } = {}
+            { downsample = true, withCount = false } = {}
         ) {
             if (!isGwasCeProject(this.projectId) || !resolveGwasCeToken(session)) {
-                return [];
+                return withCount ? { rows: [], rawCount: 0 } : [];
             }
             try {
                 const result = await fetchGwasCeAssociations(
                     region ? { ...session, region } : session,
                     { downsample }
                 );
-                return formatAssociationRows(result.rows, session, {
+                const rows = formatAssociationRows(result.rows, session, {
                     project: VKS_ASSOCIATION_PROJECT_GWAS_CE,
                 });
+                return withCount ? { rows, rawCount: result.rawCount || 0 } : rows;
             } catch (error) {
                 console.warn("Variant Sifter GWAS-CE associations load failed", error);
-                return [];
+                return withCount ? { rows: [], rawCount: 0 } : [];
             }
         },
         /**
@@ -1101,11 +1200,36 @@ export default Vue.component("kp-variant-sifter", {
         onToggleDrawer(sectionId) {
             this.openDrawerId = this.openDrawerId === sectionId ? null : sectionId;
         },
+        onOpenSectionDrawer(sectionId) {
+            if (!sectionId) {
+                return;
+            }
+            this.openDrawerId = sectionId;
+        },
+        onCloseSectionPanel() {
+            this.openDrawerId = null;
+        },
+        maxRegionZoomIn() {
+            return maxRegionZoomForRegionWidth(computeRegionWidth(this.activeRegion));
+        },
+        shouldRefetchAssociationsForCurrentView() {
+            if (this.regionZoom <= 0 || !this.refetchAssociationsOnZoom) {
+                return false;
+            }
+            return shouldRefetchFullAssociationsForViewWidth(
+                computeRegionWidth(this.viewRegion)
+            );
+        },
         onRegionZoomUpdate(nextZoom) {
             this.pendingPanSliderReset = false;
-            this.regionZoom = clampRegionZoom(nextZoom);
+            this.regionZoom = clampRegionZoom(nextZoom, {
+                maxZoom: this.maxRegionZoomIn(),
+            });
             if (this.regionZoom > 0) {
                 this.regionZoomOut = 0;
+                if (!this.shouldRefetchAssociationsForCurrentView()) {
+                    this.restoreZoom0AssociationRows();
+                }
             } else {
                 this.restoreZoom0AssociationRows();
             }
@@ -1129,7 +1253,7 @@ export default Vue.component("kp-variant-sifter", {
             }
         },
         onRegionZoomSliderCommit() {
-            if (this.regionZoom > 0) {
+            if (this.shouldRefetchAssociationsForCurrentView()) {
                 this.refetchAssociationsForZoomedView();
                 return;
             }
@@ -1140,7 +1264,7 @@ export default Vue.component("kp-variant-sifter", {
             const clamped = clampRegionViewArea(nextViewArea);
             const changed = clamped !== this.regionViewArea;
             this.regionViewArea = clamped;
-            if (changed && this.regionZoom > 0 && this.refetchAssociationsOnZoom) {
+            if (changed && this.shouldRefetchAssociationsForCurrentView()) {
                 this.scheduleZoomedAssociationsRefetch(180);
             }
         },
@@ -1214,7 +1338,7 @@ export default Vue.component("kp-variant-sifter", {
             this.pendingPanSliderReset = false;
         },
         onRegionPanEnd() {
-            if (this.regionZoom > 0) {
+            if (this.shouldRefetchAssociationsForCurrentView()) {
                 this.scheduleZoomedAssociationsRefetch(0);
                 return;
             }
@@ -1239,19 +1363,18 @@ export default Vue.component("kp-variant-sifter", {
             this.refetchAssociationsOnZoom = Boolean(enabled);
             if (!this.refetchAssociationsOnZoom) {
                 this.restoreZoom0AssociationRows();
-            } else if (this.regionZoom > 0) {
+            } else if (this.shouldRefetchAssociationsForCurrentView()) {
                 this.refetchAssociationsForZoomedView();
             }
         },
         async refetchAssociationsForZoomedView() {
             if (
-                !this.refetchAssociationsOnZoom ||
-                this.regionZoom <= 0 ||
+                !this.shouldRefetchAssociationsForCurrentView() ||
                 !this.searchSession?.region ||
                 !this.viewRegion ||
                 !this.isSectionChecked("associations")
             ) {
-                if (!this.refetchAssociationsOnZoom || this.regionZoom <= 0) {
+                if (!this.shouldRefetchAssociationsForCurrentView()) {
                     this.restoreZoom0AssociationRows();
                 }
                 return;
@@ -1422,8 +1545,7 @@ export default Vue.component("kp-variant-sifter", {
 
                 if (
                     token !== this.zoomAssociationsRequestToken ||
-                    this.regionZoom <= 0 ||
-                    !this.refetchAssociationsOnZoom
+                    !this.shouldRefetchAssociationsForCurrentView()
                 ) {
                     return;
                 }
@@ -2413,6 +2535,27 @@ export default Vue.component("kp-variant-sifter", {
             }
             if (payload.action === "gettingAround") {
                 this.workspaceGuideOpen = true;
+                return;
+            }
+            if (payload.action === "literatureEvidence") {
+                if (
+                    this.literatureEvidenceState?.loaded &&
+                    !this.literatureEvidenceState?.loading &&
+                    !this.literatureEvidenceState?.synthesizing &&
+                    !this.literatureEvidenceState?.kgLoading
+                ) {
+                    this.activeResearchPanel = "literatureEvidence";
+                    return;
+                }
+                this.activeResearchPanel = "literatureEvidence";
+                this.onExecuteCatalogAction(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+                return;
+            }
+            if (
+                payload.action === "siDataSummary" ||
+                payload.action === "generateSiDataSummary"
+            ) {
+                this.onExecuteCatalogAction(VKS_SI_DATA_SUMMARY_ACTION_ID);
             }
         },
         applyRecentSearch(entry) {
@@ -2676,7 +2819,10 @@ export default Vue.component("kp-variant-sifter", {
                 const kpRows = formatAssociationRows(result.rows, session, {
                     project: VKS_ASSOCIATION_PROJECT_KP,
                 });
-                const ceRows = await this.fetchFormattedGwasCeAssociationRows(session);
+                const { rows: ceRows, rawCount: ceRawCount } =
+                    await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                        withCount: true,
+                    });
                 if (token !== this.associationsRequestToken) {
                     return false;
                 }
@@ -2691,6 +2837,7 @@ export default Vue.component("kp-variant-sifter", {
                     error: null,
                     ldError: null,
                     rows: formattedRows,
+                    totalRawCount: (result.rawCount || 0) + ceRawCount,
                     index: result.index,
                     query: result.q,
                 };
@@ -2937,9 +3084,9 @@ export default Vue.component("kp-variant-sifter", {
                 this.projectId = normalizeProjectId(restored.projectId);
             }
 
-            const limitRegion = resolveZoomOutLimitRegion(
+            const limitRegion = expandRegionToWidth(
                 restored.searchSession.region,
-                restored.searchSession.regionExpandBp
+                VKS_MAX_ACTIVE_REGION_WIDTH_BP
             );
             const viewport = clampRegionViewportForDataLimit(
                 restored.searchSession.region,
@@ -3460,6 +3607,11 @@ export default Vue.component("kp-variant-sifter", {
             this.s2gState = emptyS2gState();
             this.assistantState = emptyAssistantState();
             this.aiAssistantOpen = false;
+            this.siDataSummaryReady = false;
+            this.siDataSummaryDigest = null;
+            this.literatureEvidenceReady = false;
+            this.literatureEvidenceState = emptyLiteratureEvidenceState();
+            this.activeResearchPanel = null;
             this.lastAssociationsRegion = null;
             this.lastZoomedAssociationsRegion = null;
             this.zoomAssociationsRequestToken += 1;
@@ -4379,9 +4531,10 @@ export default Vue.component("kp-variant-sifter", {
                     const kpRows = formatAssociationRows(result.rows, session, {
                         project: VKS_ASSOCIATION_PROJECT_KP,
                     });
-                    const ceRows = await this.fetchFormattedGwasCeAssociationRows(
-                        session
-                    );
+                    const { rows: ceRows, rawCount: ceRawCount } =
+                        await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                            withCount: true,
+                        });
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
@@ -4400,6 +4553,7 @@ export default Vue.component("kp-variant-sifter", {
                         error: null,
                         ldError: null,
                         rows: formattedRows,
+                        totalRawCount: (result.rawCount || 0) + ceRawCount,
                         index: result.index,
                         query: result.q,
                     };
@@ -4410,9 +4564,10 @@ export default Vue.component("kp-variant-sifter", {
                         return;
                     }
                     // KP failed — still try CE overlay so the page is not empty.
-                    const ceRows = await this.fetchFormattedGwasCeAssociationRows(
-                        session
-                    );
+                    const { rows: ceRows, rawCount: ceRawCount } =
+                        await this.fetchFormattedGwasCeAssociationRows(session, null, {
+                            withCount: true,
+                        });
                     if (token !== this.associationsRequestToken) {
                         return;
                     }
@@ -4428,6 +4583,7 @@ export default Vue.component("kp-variant-sifter", {
                             error: null,
                             ldError: null,
                             rows: formattedRows,
+                            totalRawCount: ceRawCount,
                             index: null,
                             query: null,
                         };
@@ -6004,7 +6160,9 @@ export default Vue.component("kp-variant-sifter", {
                 matches.length === 1 &&
                 matches[0].id !== "filter_ge_relevance" &&
                 matches[0].id !== "find_understudied_bottom_line" &&
-                matches[0].id !== "find_genetic_correlations"
+                matches[0].id !== "find_genetic_correlations" &&
+                matches[0].id !== VKS_SI_DATA_SUMMARY_ACTION_ID &&
+                matches[0].id !== VKS_LITERATURE_EVIDENCE_ACTION_ID
             ) {
                 const action = matches[0];
                 this.assistantState = {
@@ -6060,13 +6218,11 @@ export default Vue.component("kp-variant-sifter", {
             const step = 10;
             const delta = direction < 0 ? -step : step;
             const current = sliderValueFromZoom(this.regionZoom, this.regionZoomOut);
+            const sliderMin = this.maxRegionZoomOut > 0 ? -this.maxRegionZoomOut : 0;
             let next = Math.max(
-                VKS_REGION_ZOOM_SLIDER_MIN,
+                sliderMin,
                 Math.min(VKS_REGION_ZOOM_SLIDER_MAX, current + delta)
             );
-            if (next < 0 && this.zoomOutAtLimit) {
-                next = Math.max(next, current < 0 ? current : 0);
-            }
             const { regionZoom, regionZoomOut } = zoomFromSliderValue(next);
             this.onRegionZoomUpdate(regionZoom);
             this.onRegionZoomOutUpdate(regionZoomOut);
@@ -6141,6 +6297,14 @@ export default Vue.component("kp-variant-sifter", {
                     silent,
                     stepId,
                 });
+                return;
+            }
+            if (actionId === VKS_SI_DATA_SUMMARY_ACTION_ID) {
+                await this.runGenerateSiDataSummaryAction({ silent, stepId });
+                return;
+            }
+            if (actionId === VKS_LITERATURE_EVIDENCE_ACTION_ID) {
+                await this.runGenerateLiteratureEvidenceAction({ silent, stepId });
                 return;
             }
             if (actionId !== "filter_ge_relevance") {
@@ -6824,6 +6988,364 @@ export default Vue.component("kp-variant-sifter", {
                     };
                 }
             }
+        },
+        /**
+         * UI stub: Si data summary. Data feeding / model call comes next.
+         * Returns true so Literature evidence can treat stage 1 as complete.
+         */
+        async runGenerateSiDataSummaryAction({ silent = false, stepId } = {}) {
+            if (!this.searchSession) {
+                return false;
+            }
+            const resolvedStepId =
+                stepId || this.researchActionStepId(VKS_SI_DATA_SUMMARY_ACTION_ID);
+            const regionLabel =
+                this.searchSession.regionLabel ||
+                this.searchSession.phenotype?.description ||
+                "this locus";
+            this.markAssistantStepState(resolvedStepId, "running");
+            if (!silent) {
+                this.aiAssistantOpen = true;
+                this.assistantState = {
+                    ...this.assistantState,
+                    activeTab: "request",
+                    executing: true,
+                    executionProgressLabel: "Preparing Si data summary…",
+                    threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                        createAssistantStatusMessage(
+                            `Si data summary for ${regionLabel} — UI ready. Data feeding for the summary will be wired next.`,
+                            { pending: true, isStepResult: true }
+                        ),
+                    ]),
+                };
+            }
+            this.markAssistantStepState(resolvedStepId, "done");
+            this.siDataSummaryReady = true;
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                    threadEntries: replacePendingAssistantEntry(
+                        this.assistantState.threadEntries,
+                        `Si data summary placeholder for ${regionLabel} is ready. We’ll discuss which workspace data feeds the summary next.`
+                    ),
+                };
+            } else if (this.assistantState.executing) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                };
+            }
+            return true;
+        },
+        openLiteratureEvidencePanel() {
+            this.activeResearchPanel = "literatureEvidence";
+        },
+        onFindLiteratureEvidenceFromPanel() {
+            this.openLiteratureEvidencePanel();
+            this.onExecuteCatalogAction(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+        },
+        /**
+         * Literature evidence: Si → PubMed → LLM claims/excerpts/gaps → KG network.
+         * Results live in the LE research panel; Actions only shows progress/status.
+         */
+        async runGenerateLiteratureEvidenceAction({ silent = false, stepId } = {}) {
+            if (!this.searchSession) {
+                return false;
+            }
+            const resolvedStepId =
+                stepId || this.researchActionStepId(VKS_LITERATURE_EVIDENCE_ACTION_ID);
+            const regionLabel =
+                this.searchSession.regionLabel ||
+                this.searchSession.phenotype?.description ||
+                "this locus";
+            const phenotype =
+                this.searchSession.phenotype?.name ||
+                this.searchSession.phenotype ||
+                null;
+            const actionToken = ++this.assistantActionToken;
+            this.markAssistantStepState(resolvedStepId, "running");
+            this.openLiteratureEvidencePanel();
+            this.literatureEvidenceState = {
+                ...emptyLiteratureEvidenceState(),
+                loading: true,
+                aiSupport: true,
+                phenotype: phenotype ? String(phenotype).trim() : null,
+                progressLabel: "Stage 1/4: Si data summary…",
+            };
+            if (!silent) {
+                this.aiAssistantOpen = true;
+                this.assistantState = {
+                    ...this.assistantState,
+                    activeTab: "request",
+                    executing: true,
+                    executionProgressLabel: "Stage 1/4: Si data summary…",
+                    threadEntries: appendAssistantEntries(this.assistantState.threadEntries, [
+                        createAssistantStatusMessage(
+                            `Literature evidence for ${regionLabel}: opening LE panel (Si → PubMed → evidences → network).`,
+                            { pending: true, isStepResult: true }
+                        ),
+                    ]),
+                };
+            }
+
+            const siOk = await this.runGenerateSiDataSummaryAction({
+                silent: true,
+                stepId: this.researchActionStepId(VKS_SI_DATA_SUMMARY_ACTION_ID),
+            });
+            if (actionToken !== this.assistantActionToken) {
+                return false;
+            }
+            if (!siOk) {
+                this.markAssistantStepState(resolvedStepId, "error");
+                this.literatureEvidenceState = {
+                    ...this.literatureEvidenceState,
+                    loading: false,
+                    progressLabel: null,
+                    error: "Si data summary failed",
+                };
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            "Si data summary could not be started, so Literature evidence stopped.",
+                            { isClarify: true }
+                        ),
+                    };
+                }
+                return false;
+            }
+
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executionProgressLabel: "Stage 2/4: Searching PubMed…",
+                };
+            }
+            this.literatureEvidenceState = {
+                ...this.literatureEvidenceState,
+                progressLabel: "Stage 2/4: Searching PubMed…",
+            };
+
+            const associationRows = applyAssociationsFilters(
+                this.associationsState?.rows || [],
+                this.associationsState?.filtersIndex
+            );
+            const genes = Array.isArray(this.genesState?.data)
+                ? this.genesState.data
+                : [];
+
+            let result;
+            try {
+                result = await fetchVksLiteraturePapers({
+                    phenotype,
+                    genes,
+                    associationRows,
+                    siDigest: this.siDataSummaryDigest,
+                    globalEnrichmentState: this.globalEnrichmentState,
+                });
+            } catch (error) {
+                console.warn("Variant Sifter literature evidence failed", error);
+                result = { ok: false, reason: "fetch-error", error };
+            }
+            if (actionToken !== this.assistantActionToken) {
+                return false;
+            }
+
+            if (!result?.ok) {
+                const reason = result?.reason || "fetch-error";
+                const message =
+                    reason === "no-genes"
+                        ? "No locus genes or lead variant available for a PubMed search."
+                        : reason === "no-data"
+                          ? "Phenotype is required for Literature evidence."
+                          : result?.error?.message ||
+                            "PubMed search failed. Try again in a moment.";
+                this.markAssistantStepState(resolvedStepId, "error");
+                this.literatureEvidenceState = {
+                    ...this.literatureEvidenceState,
+                    loading: false,
+                    progressLabel: null,
+                    error: message,
+                };
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executing: false,
+                        executionProgressLabel: "",
+                        threadEntries: replacePendingAssistantEntry(
+                            this.assistantState.threadEntries,
+                            message,
+                            { isClarify: true }
+                        ),
+                    };
+                }
+                return false;
+            }
+
+            const highlightTerms = buildVksLiteratureHighlightTerms({
+                phenotype: result.phenotype,
+                genes: result.genesSearched,
+                variants: result.variantsSearched,
+                tissues: result.tissuesSearched,
+            });
+            const pubmedHits = buildVksPubmedHitsSummary({
+                totalCount: result.totalCount,
+                genes: result.genesSearched,
+                variants: result.variantsSearched,
+            });
+            const paperSummary = formatLiteraturePapersSummary({
+                papers: result.papers,
+                totalCount: result.totalCount,
+                genesSearched: result.genesSearched,
+                tissuesSearched: result.tissuesSearched,
+                query: result.query,
+            });
+            this.literatureEvidenceState = {
+                ...emptyLiteratureEvidenceState(),
+                loaded: true,
+                loading: false,
+                synthesizing: true,
+                aiSupport: true,
+                phenotype: result.phenotype,
+                query: result.query,
+                genesSearched: result.genesSearched || [],
+                variantsSearched: result.variantsSearched || [],
+                tissuesSearched: result.tissuesSearched || [],
+                highlightTerms,
+                pubmedHits,
+                geneReasons: result.geneReasons || [],
+                usedLocusDigest: Boolean(this.siDataSummaryDigest),
+                papers: result.papers || [],
+                totalCount: result.totalCount,
+                progressLabel: "Stage 3/4: Extracting evidences…",
+                error: null,
+            };
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executionProgressLabel: "Stage 3/4: Extracting evidences…",
+                };
+            }
+
+            let synthesis = { ok: false, reason: "llm-error" };
+            try {
+                synthesis = await synthesizeVksLiteratureFindings({
+                    phenotype: result.phenotype,
+                    geneNames: result.genesSearched || [],
+                    papers: result.papers || [],
+                    tissuesSearched: result.tissuesSearched || [],
+                    locusDigest: this.siDataSummaryDigest,
+                });
+            } catch (error) {
+                console.warn("Variant Sifter literature synthesis failed", error);
+                synthesis = { ok: false, reason: "llm-error", error };
+            }
+            if (actionToken !== this.assistantActionToken) {
+                return false;
+            }
+
+            const synthesisError = synthesis?.ok
+                ? null
+                : synthesis?.error?.message ||
+                  "Could not parse LLM evidences from the retrieved abstracts.";
+            const claims = synthesis?.ok ? synthesis.claims || [] : [];
+            const excerpts = synthesis?.ok ? synthesis.excerpts || [] : [];
+            const gaps = synthesis?.ok ? synthesis.gaps || [] : [];
+
+            this.literatureEvidenceState = {
+                ...this.literatureEvidenceState,
+                synthesizing: false,
+                claims,
+                excerpts,
+                gaps,
+                kg: null,
+                kgLoading: Boolean(claims.length),
+                kgError: null,
+                progressLabel: claims.length
+                    ? "Stage 4/4: Building knowledge graph…"
+                    : null,
+                synthesisError,
+            };
+
+            let kg = null;
+            let kgError = null;
+            if (claims.length) {
+                if (!silent) {
+                    this.assistantState = {
+                        ...this.assistantState,
+                        executionProgressLabel: "Stage 4/4: Building knowledge graph…",
+                    };
+                }
+                let kgResult = { ok: false, reason: "llm-error" };
+                try {
+                    kgResult = await extractVksLiteratureKnowledgeGraph({
+                        phenotype: result.phenotype,
+                        claims,
+                    });
+                } catch (error) {
+                    console.warn("Variant Sifter literature KG failed", error);
+                    kgResult = { ok: false, reason: "llm-error", error };
+                }
+                if (actionToken !== this.assistantActionToken) {
+                    return false;
+                }
+                if (kgResult?.ok) {
+                    kg = kgResult.kg || null;
+                } else if (kgResult?.reason === "no-claims") {
+                    kgError = null;
+                } else {
+                    kgError =
+                        kgResult?.error?.message ||
+                        "Could not build a knowledge graph from the evidences.";
+                }
+            }
+
+            this.literatureEvidenceState = {
+                ...this.literatureEvidenceState,
+                kg,
+                kgLoading: false,
+                kgError,
+                progressLabel: null,
+            };
+            this.markAssistantStepState(resolvedStepId, "done");
+            this.literatureEvidenceReady = true;
+            this.openLiteratureEvidencePanel();
+
+            const synthSummary = formatLiteratureSynthesisSummary({
+                claims,
+                excerpts,
+                gaps,
+                synthesisError,
+            });
+            const kgSummary = kg
+                ? ` Network: ${kg.nodes?.length || 0} nodes, ${kg.edges?.length || 0} edges.`
+                : kgError
+                  ? ` Network unavailable (${kgError}).`
+                  : "";
+            if (!silent) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                    threadEntries: replacePendingAssistantEntry(
+                        this.assistantState.threadEntries,
+                        `Literature evidence ready in the LE panel. ${paperSummary} ${synthSummary}${kgSummary}`
+                    ),
+                };
+            } else if (this.assistantState.executing) {
+                this.assistantState = {
+                    ...this.assistantState,
+                    executing: false,
+                    executionProgressLabel: "",
+                };
+            }
+            return true;
         },
         onOpenCorrelatedPhenotype(phenotype) {
             if (!phenotype?.name || !this.searchSession?.regionLabel) {
@@ -7608,16 +8130,11 @@ export default Vue.component("kp-variant-sifter", {
     border-radius: 0 0 11px 11px;
 }
 
-.vks-drawer-rail-slot {
-    flex: 0 0 var(--vks-drawer-tab-width, 30px);
-    width: var(--vks-drawer-tab-width, 30px);
-    align-self: stretch;
-}
-
 .vks-stage {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
     background: #ffffff;
 }
 
