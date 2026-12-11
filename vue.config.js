@@ -362,12 +362,21 @@ let pages = {
         title: "EAGGL (What EAGGL stands for)",
         chunks: ["chunk-vendors", "chunk-common", "eaggl"],
     },
-    gp2browser: {
-        entry: "src/views/GP2Browser/main.js",
+    // Standalone GP2 Browser page disabled — ships from the gp2targets repo/domain.
+    // (Research-section embed id "GP2Browser" is unchanged.)
+    // gp2browser: {
+    //     entry: "src/views/GP2Browser/main.js",
+    //     template: "public/index.html",
+    //     filename: "gp2browser.html",
+    //     title: "GP2 Browser",
+    //     chunks: ["chunk-vendors", "chunk-common", "gp2browser"],
+    // },
+    variantsifter: {
+        entry: "src/views/VariantSifter/main.js",
         template: "public/index.html",
-        filename: "gp2browser.html",
-        title: "GP2 Browser",
-        chunks: ["chunk-vendors", "chunk-common", "gp2browser"],
+        filename: "variantsifter.html",
+        title: "Variant Sifter",
+        chunks: ["chunk-vendors", "chunk-common", "variantsifter"],
     },
     variantsifter: {
         entry: "src/views/VariantSifter/main.js",

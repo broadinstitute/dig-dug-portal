@@ -17,7 +17,7 @@ For system structure, session model, data flow, and assistant runtime, see [`../
 | Surface | Path | Purpose |
 |---------|------|---------|
 | Shell component | `../GP2Browser.vue` | Main workspace state, on-demand section data loading, and orchestration |
-| Standalone page | `/gp2browser.html` (`src/views/GP2Browser/`) | Standalone entry (`main.js`, `Template.vue`) |
+| Standalone page | Disabled in dig-dug-portal; live app is **gp2targets** | Was `src/views/GP2Browser/` → `/gp2browser.html` |
 | Research section registration | `ResearchSectionComponents.vue` → `"GP2Browser"` | Multi-page Research portal registration |
 | Section registry & GP2 config | `./gp2BrowserSections.js` | Defines `GP2_BROWSER_SECTIONS` (including `qtl-evidences`), `GP2_DEFAULT_VISIBLE_SECTION_IDS` (`["associations", "qtl-evidences", "genes"]`), `GP2_BROWSER_PHENOTYPES` (`Parkinsons`), and `GP2_ASSOCIATIONS_BIOINDEX_HOST` (`https://gp2-dev.hugeampkpnbi.org`) |
 | Header menu bar | `./GP2BrowserMenuBar.vue` | **Session** (with recent searches), **Tools** (`Gene prioritization`, `Associated phenotypes`, `Literature evidence`), and **Help** (`Getting Around`) |

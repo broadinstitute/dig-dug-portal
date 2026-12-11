@@ -20,7 +20,7 @@ Same canvas-first locus workspace as KP Variant Sifter (search → explore → m
 
 ## GP2 shell differences
 
-- **Entry:** `../GP2Browser.vue` (research section `GP2Browser`; standalone `/gp2browser.html`)
+- **Entry:** `../GP2Browser.vue` (research section `GP2Browser`; standalone `/gp2browser.html` disabled — use gp2targets)
 - **Brand:** GP2 mark + “Browser”; welcome title “Welcome to GP2 Browser”; all user-facing strings use “GP2 Browser” (no “Variant Sifter” references across welcome panel, settings panel, viewport controls, or Actions assistant)
 - **Menu bar:** `gp2Browser/GP2BrowserMenuBar.vue` — **Session** (`New session`, `Import session`, `Export session`, `Export HTML report`, plus up to 5 recent searches), **Tools** (`Gene prioritization`, `Associated phenotypes`, `Literature evidence` — each opens `GP2BrowserResearchModal.vue`), and **Help** (`Getting Around`)
 - **Phenotype selector & GP2 associations BioIndex:** `GP2BrowserWelcomePanel.vue` uses a `<select>` dropdown for **Phenotype** populated from `GP2_BROWSER_PHENOTYPES` (currently `Parkinsons` only, preselected by default; extensible in `gp2Browser/gp2BrowserSections.js`). Association queries target `GP2_ASSOCIATIONS_BIOINDEX_HOST` (`https://gp2-dev.hugeampkpnbi.org`, e.g. `/api/bio/query/associations?q=Parkinsons,1:52100000-52200000`).
