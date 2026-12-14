@@ -195,6 +195,9 @@
             :phenotypesInSession="$parent.phenotypesInSession"
             :phenotypeMap="$parent.phenotypeMap"
             :docDetails="$parent.docDetails"
+            :filteredAssociations="$parent.filteredAssociations"
+            :geneassociations="$parent.geneassociations"
+            :transcriptOr52k="$parent.transcriptOr52k"
             ></pigean-gene>
         
             <!-- Gene-level associations (common / rare variant) — hidden -->

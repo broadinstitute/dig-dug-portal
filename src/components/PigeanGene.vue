@@ -541,6 +541,102 @@
             >
             </research-phewas-plot>
         </b-tab>-->
+        <b-tab title="Common variant associations">
+            <h4 class="card-title tab-content-header">
+                Common variant gene-level associations for
+                {{ (gene || "").toUpperCase() }}
+                (Ancestry:
+                {{
+                    selectedAncestry == ""
+                        ? "All"
+                        : ancestryFormatter(selectedAncestry)
+                }})
+                <tooltip-documentation
+                    name="gene.associations.tooltip.hover"
+                    :content-fill="docDetails"
+                    :is-hover="true"
+                    :no-icon="false"
+                    :content-map="documentations"
+                >
+                </tooltip-documentation>
+            </h4>
+            <research-pigean-phewas-plot
+                v-if="commonAssociationsWithCombined.length > 0"
+                ref="commonVariantPheWASPlot"
+                canvas-id="commonVariantPlot"
+                :plot-name="`common_variant_${gene}`"
+                :phenotypes-data="commonAssociationsWithCombined"
+                :phenotype-map="phenotypeMap"
+                :colors="plotColors"
+                :plot-margin="phewasPlotMargin"
+                :render-config="commonVariantRenderConfig"
+                :pkg-data="null"
+                :pkg-data-selected="null"
+                :filter="null"
+                :utils="utilsBox"
+                :options="['open phenotype page']"
+            >
+            </research-pigean-phewas-plot>
+            <unauthorized-message
+                :restricted="restrictedAssociations"
+            >
+            </unauthorized-message>
+            <gene-associations-table
+                v-if="geneRecord"
+                :gene="geneRecord"
+                :associations="geneassociations"
+                :phenotype-map="phenotypeMap"
+                :filter="null"
+            >
+            </gene-associations-table>
+        </b-tab>
+        <b-tab title="Rare variant associations">
+            <h4 class="card-title tab-content-header">
+                Rare variant
+                {{
+                    !selectedTranscript
+                        ? `gene-level associations for ${(gene || "").toUpperCase()}`
+                        : `transcript-level associations for ${selectedTranscript}`
+                }}
+                <tooltip-documentation
+                    name="gene.52k.tooltip.hover"
+                    :content-fill="docDetails"
+                    :is-hover="true"
+                    :no-icon="false"
+                    :content-map="documentations"
+                ></tooltip-documentation>
+            </h4>
+            <research-pigean-phewas-plot
+                v-if="
+                    rareAssociationsWithCombined.length > 0 &&
+                    !selectedTranscript
+                "
+                ref="rareVariantPheWASPlot"
+                canvas-id="rareVariantPlot"
+                :plot-name="`rare_variant_${gene}`"
+                :phenotypes-data="rareAssociationsWithCombined"
+                :phenotype-map="phenotypeMap"
+                :colors="plotColors"
+                :plot-margin="phewasPlotMargin"
+                :render-config="rareVariantRenderConfig"
+                :pkg-data="null"
+                :pkg-data-selected="null"
+                :filter="null"
+                :utils="utilsBox"
+                :options="['open phenotype page']"
+            >
+            </research-pigean-phewas-plot>
+            <unauthorized-message
+                :restricted="restricted52k"
+            >
+            </unauthorized-message>
+            <pigean-gene-rare-associations-table
+                :associations="transcriptOr52k"
+                :phenotype-map="phenotypeMap"
+                :filter="null"
+            >
+            </pigean-gene-rare-associations-table>
+        </b-tab>
       </b-tabs>
     </div>
   </div>
@@ -559,6 +655,8 @@ import FilterEnumeration from "@/components/criterion/FilterEnumeration.vue";
 import FilterGreaterThan from "@/components/criterion/FilterGreaterThan.vue";
 import KcCfdeLogo from "@/components/Cfde2Kp/KcCfdeLogo.vue";
 import TooltipDocumentation from "@/components/TooltipDocumentation.vue";
+import GeneAssociationsTable from "@/components/GeneAssociationsTable";
+import PigeanGeneRareAssociationsTable from "@/components/PigeanGeneRareAssociationsTable.vue";
 
 import uiUtils from "@/utils/uiUtils";
 import plotUtils from "@/utils/plotUtils";
@@ -722,8 +820,21 @@ export default Vue.component("pigean-gene", {
     FilterGreaterThan,
     KcCfdeLogo,
     TooltipDocumentation,
+    GeneAssociationsTable,
+    PigeanGeneRareAssociationsTable,
   },
-  props: ["gene","pigeanData","falconGeneAssociations","phenotypeMap","phenotypesInSession","hugeScores","docDetails"],
+  props: [
+    "gene",
+    "pigeanData",
+    "falconGeneAssociations",
+    "phenotypeMap",
+    "phenotypesInSession",
+    "hugeScores",
+    "docDetails",
+    "filteredAssociations",
+    "geneassociations",
+    "transcriptOr52k",
+  ],
   data() {
       return {
         activeTab: 0,
@@ -981,6 +1092,63 @@ export default Vue.component("pigean-gene", {
                 bottom: 300,
             },
         },
+        commonVariantRenderConfig: {
+            type: "pigean phewas plot",
+            "render by": "phenotype",
+            "group by": "group",
+            "phenotype map": "kp phenotype map",
+            "y axis fields": ["pValue", "Combined_GWAS_gene_sets"],
+            "y axis field labels": [
+                "Common variant −log10(p)",
+                "Combined (GWAS + gene sets)",
+            ],
+            "primary y axis field": "pValue",
+            "secondary y axis field": "Combined_GWAS_gene_sets",
+            "secondary y axis label": "Combined (GWAS + gene sets)",
+            "convert y -log10": "true",
+            "y axis label": "-Log10(p-value)",
+            "x axis label": "",
+            "beta field": "null",
+            "hover content": ["pValue", "Combined_GWAS_gene_sets"],
+            thresholds: ["2.5e-6"],
+            "secondary thresholds": [2],
+            height: "600",
+            "plot margin": {
+                left: 150,
+                right: 180,
+                top: 250,
+                bottom: 300,
+            },
+        },
+        rareVariantRenderConfig: {
+            type: "pigean phewas plot",
+            "group by": "group",
+            "render by": "phenotype",
+            "phenotype map": "kp phenotype map",
+            "y axis fields": ["pValue", "Combined_GWAS_gene_sets"],
+            "y axis field labels": [
+                "Rare variant −log10(p)",
+                "Combined (GWAS + gene sets)",
+            ],
+            "primary y axis field": "pValue",
+            "secondary y axis field": "Combined_GWAS_gene_sets",
+            "secondary y axis label": "Combined (GWAS + gene sets)",
+            "convert y -log10": "true",
+            "y axis label": "-Log10(p-value)",
+            "x axis label": "",
+            "beta field": "beta",
+            "hover content": ["pValue", "beta", "Combined_GWAS_gene_sets"],
+            thresholds: ["2.5e-6", "0.05"],
+            "filter threshold": "0.05",
+            "secondary thresholds": [2],
+            height: "600",
+            "plot margin": {
+                left: 150,
+                right: 180,
+                top: 250,
+                bottom: 300,
+            },
+        },
       };
   },
   async mounted(){
@@ -1016,6 +1184,15 @@ export default Vue.component("pigean-gene", {
     },
     restrictedAssociations() {
       return this.$store.state.varassociations.restricted;
+    },
+    restricted52k() {
+      return this.$store.state.restricted;
+    },
+    selectedAncestry() {
+      return this.$store.state.selectedAncestry || "";
+    },
+    selectedTranscript() {
+      return this.$store.state.selectedTranscript || "";
     },
     hugeScorePhenotypes() {
       return (this.hugeScores || []).map((score) => score.phenotype);
@@ -1146,7 +1323,30 @@ export default Vue.component("pigean-gene", {
           Log_HuGE_Score: logHuge,
         };
       });
-    }
+    },
+    combinedSupportByPhenotype() {
+      const map = {};
+      (this.pigeanDataFiltered || []).forEach((item) => {
+        if (!item || item.phenotype == null || item.phenotype === "") {
+          return;
+        }
+        const score = item.Combined_GWAS_gene_sets;
+        if (score === null || score === undefined || score === "") {
+          return;
+        }
+        const num = Number(score);
+        if (!Number.isNaN(num)) {
+          map[item.phenotype] = num;
+        }
+      });
+      return map;
+    },
+    commonAssociationsWithCombined() {
+      return this.mergeCombinedSupport(this.filteredAssociations);
+    },
+    rareAssociationsWithCombined() {
+      return this.mergeCombinedSupport(this.transcriptOr52k);
+    },
   },
   watch: {
     pigeanDataFiltered: {
@@ -1187,6 +1387,32 @@ export default Vue.component("pigean-gene", {
         }
       }
     },
+    commonAssociationsWithCombined: {
+      handler() {
+        if (this.activeTab === 3) {
+          this.$nextTick(() => {
+            this.$nextTick(() => {
+              setTimeout(() => {
+                this.renderActiveTab();
+              }, 300);
+            });
+          });
+        }
+      }
+    },
+    rareAssociationsWithCombined: {
+      handler() {
+        if (this.activeTab === 4) {
+          this.$nextTick(() => {
+            this.$nextTick(() => {
+              setTimeout(() => {
+                this.renderActiveTab();
+              }, 300);
+            });
+          });
+        }
+      }
+    },
     activeTab() {
       // Bootstrap Vue tabs need extra time to mount the content
       this.$nextTick(() => {
@@ -1201,6 +1427,17 @@ export default Vue.component("pigean-gene", {
     }
   },
   methods: {
+    ancestryFormatter: Formatters.ancestryFormatter,
+    mergeCombinedSupport(associations) {
+      const combinedMap = this.combinedSupportByPhenotype || {};
+      return (associations || []).map((row) => ({
+        ...row,
+        Combined_GWAS_gene_sets:
+          row && row.phenotype != null && combinedMap[row.phenotype] != null
+            ? combinedMap[row.phenotype]
+            : null,
+      }));
+    },
     phenotypeLabel(phenotype) {
       return this.phenotypeMap && this.phenotypeMap[phenotype]
         ? this.phenotypeMap[phenotype].description
@@ -1499,6 +1736,10 @@ export default Vue.component("pigean-gene", {
         refName = 'hugeScorePheWASPlot';
       } else if (this.activeTab === 2) {
         refName = 'pigeanPhewasPlot';
+      } else if (this.activeTab === 3) {
+        refName = 'commonVariantPheWASPlot';
+      } else if (this.activeTab === 4) {
+        refName = 'rareVariantPheWASPlot';
       }
       
       if (refName) {
@@ -1549,6 +1790,9 @@ export default Vue.component("pigean-gene", {
   }
   .tab-documentation {
     padding: 20px 0;
+  }
+  .tab-content-header {
+    margin-top: 25px;
   }
   .column-header-with-tooltip {
     display: inline-flex;

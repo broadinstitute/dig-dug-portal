@@ -137,6 +137,23 @@
                         />
                         <span>Show only above threshold</span>
                     </label>
+                    <!-- Threshold line legends -->
+                    <div
+                        v-if="thresholdLegends.length > 0"
+                        class="threshold-line-legend"
+                    >
+                        <span
+                            v-for="(item, idx) in thresholdLegends"
+                            :key="'threshold-legend-' + idx"
+                            class="threshold-line-legend-item"
+                        >
+                            <span
+                                class="threshold-line-swatch"
+                                :style="{ borderTopColor: item.color }"
+                            ></span>
+                            {{ item.label }}
+                        </span>
+                    </div>
                     <!-- Phenotype group filter dropdown -->
                     <div 
                         v-if="availableGroups.length > 0"
@@ -185,25 +202,12 @@
                         </div>
                     </div>
                 </div>
-                <canvas
-                    :hidden="!showCanvas"
-                    :id="canvasId + 'pheWasPlot'"
-                    width=""
-                    height=""
-                    @mousemove="checkPosition($event, 'hover')"
-                    @click="checkPosition($event, 'click')"
-                    @mouseout="
-                        !utils.uiUtils.isIdFixed(
-                            '#' + canvasId + 'pheWasInfoBox'
-                        )
-                            ? utils.uiUtils.removeOnMouseOut(
-                                  canvasId + 'pheWasInfoBox',
-                                  1000
-                              )
-                            : ''
-                    "
-                ></canvas>
-                <div class="download-images-setting">
+                <div
+                    class="download-images-setting"
+                    :class="{
+                        'download-below-filter-strip': hasMultipleYAxisFields,
+                    }"
+                >
                     <span class="btn btn-default options-gear"
                         >Download <b-icon icon="download"></b-icon
                     ></span>
@@ -236,6 +240,24 @@
                         </li>
                     </ul>
                 </div>
+                <canvas
+                    :hidden="!showCanvas"
+                    :id="canvasId + 'pheWasPlot'"
+                    width=""
+                    height=""
+                    @mousemove="checkPosition($event, 'hover')"
+                    @click="checkPosition($event, 'click')"
+                    @mouseout="
+                        !utils.uiUtils.isIdFixed(
+                            '#' + canvasId + 'pheWasInfoBox'
+                        )
+                            ? utils.uiUtils.removeOnMouseOut(
+                                  canvasId + 'pheWasInfoBox',
+                                  1000
+                              )
+                            : ''
+                    "
+                ></canvas>
                 <research-phewas-plot-vector
                     v-if="!!renderData"
                     :renderData="groupData(renderData)"
@@ -327,7 +349,9 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
             return !!this.secondaryYAxisField;
         },
         ppaField() {
-            return this.renderConfig["ppa field"] || null;
+            //return this.renderConfig["ppa field"] || null;
+            // TODO determine when this removal is permanent.
+            return null;
         },
         ppaStripHeight() {
             if (!this.ppaField) {
@@ -348,6 +372,54 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                 !!this.renderConfig["label in black"] &&
                 this.renderConfig["label in black"] === "greater than"
             );
+        },
+        primaryFilterThreshold() {
+            if (
+                this.renderConfig["filter threshold"] !== undefined &&
+                this.renderConfig["filter threshold"] !== null &&
+                this.renderConfig["filter threshold"] !== ""
+            ) {
+                return Number(this.renderConfig["filter threshold"]);
+            }
+            if (
+                this.renderConfig["thresholds"] &&
+                this.renderConfig["thresholds"].length > 0
+            ) {
+                return Number(this.renderConfig["thresholds"][0]);
+            }
+            return null;
+        },
+        secondaryThresholds() {
+            const values = this.renderConfig["secondary thresholds"];
+            return Array.isArray(values) ? values : [];
+        },
+        thresholdLegends() {
+            const legends = [];
+            const primaryColor = "#FFAA00";
+            const secondaryColor = "#007bff";
+            const isPValue =
+                this.renderConfig["convert y -log10"] == true ||
+                this.renderConfig["convert y -log10"] == "true";
+
+            (this.renderConfig["thresholds"] || []).forEach((t) => {
+                legends.push({
+                    color: primaryColor,
+                    label: isPValue ? `p-value = ${t}` : `Threshold = ${t}`,
+                });
+            });
+
+            this.secondaryThresholds.forEach((t) => {
+                const secondaryLabel =
+                    this.renderConfig["secondary y axis label"] ||
+                    this.secondaryYAxisField ||
+                    "Secondary";
+                legends.push({
+                    color: secondaryColor,
+                    label: `${secondaryLabel} = ${t}`,
+                });
+            });
+
+            return legends;
         },
         phenotypeMapConfig() {
             if (this.renderConfig["phenotype map"] == "null") {
@@ -400,6 +472,10 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                             this.renderConfig["convert y -log10"] == "true"
                         ) {
                             fieldsToConvert.forEach(field => {
+                                // Secondary (right) axis values are reference scores, not p-values
+                                if (field === this.secondaryYAxisField) {
+                                    return;
+                                }
                                 if (d[field] !== undefined && d[field] !== null) {
                                     d[field + "-log10"] = -Math.log10(Math.max(Number(d[field]), 1e-300));
                                 }
@@ -435,44 +511,49 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                 content.data = content.data.filter(this.filter);
             }
             
-            // Apply threshold filtering if enabled (OR logic - any field passes)
-            if (this.filterByThreshold && 
-                this.renderConfig["thresholds"] && 
-                this.renderConfig["thresholds"].length > 0) {
-                const threshold = Number(this.renderConfig["thresholds"][0]);
-                
-                // Determine which fields to check - use all fields if multiple y-axis, or selected if filtering
-                const fieldsToCheck = this.hasMultipleYAxisFields
-                    ? (this.selectedYAxisFields.length > 0 ? this.selectedYAxisFields : this.yAxisFields)
-                    : [this.renderConfig["y axis field"]];
+            // Apply threshold filtering if enabled (primary / p-value field only;
+            // secondary axis scores are reference overlays and do not drive filtering)
+            if (
+                this.filterByThreshold &&
+                this.primaryFilterThreshold !== null &&
+                !Number.isNaN(this.primaryFilterThreshold)
+            ) {
+                const threshold = this.primaryFilterThreshold;
+                const primaryField = this.hasMultipleYAxisFields
+                    ? this.primaryYAxisField
+                    : this.renderConfig["y axis field"];
                 
                 content.data = content.data.filter((d) => {
-                    // Check if ANY of the fields pass the threshold (OR logic)
-                    let passesThreshold = false;
-                    
-                    fieldsToCheck.forEach(field => {
-                        let fieldValue;
-                        if (this.renderConfig["convert y -log10"] == "true") {
-                            const logField = field + "-log10";
-                            fieldValue = d[logField] !== undefined ? Number(d[logField]) : null;
-                        } else {
-                            fieldValue = d[field] !== undefined && d[field] !== null ? Number(d[field]) : null;
+                    if (!primaryField) {
+                        return true;
+                    }
+
+                    // For -log10(p) plots, compare the raw p-value to the configured cut
+                    if (this.renderConfig["convert y -log10"] == "true") {
+                        const raw =
+                            d.rawPValue !== undefined && d.rawPValue !== null
+                                ? Number(d.rawPValue)
+                                : d[primaryField] !== undefined && d[primaryField] !== null
+                                ? Number(d[primaryField])
+                                : null;
+                        if (raw === null || isNaN(raw)) {
+                            return false;
                         }
-                        
-                        if (fieldValue !== null && !isNaN(fieldValue)) {
-                            if (this.greaterThan) {
-                                if (fieldValue >= threshold) {
-                                    passesThreshold = true;
-                                }
-                            } else {
-                                if (fieldValue <= threshold) {
-                                    passesThreshold = true;
-                                }
-                            }
-                        }
-                    });
-                    
-                    return passesThreshold;
+                        return this.greaterThan
+                            ? raw >= threshold
+                            : raw <= threshold;
+                    }
+
+                    const fieldValue =
+                        d[primaryField] !== undefined && d[primaryField] !== null
+                            ? Number(d[primaryField])
+                            : null;
+                    if (fieldValue === null || isNaN(fieldValue)) {
+                        return false;
+                    }
+                    return this.greaterThan
+                        ? fieldValue >= threshold
+                        : fieldValue <= threshold;
                 });
             }
             
@@ -1264,7 +1345,7 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                 /// render guide line
                 //
 
-                this.renderConfig["thresholds"].map((t) => {
+                (this.renderConfig["thresholds"] || []).map((t) => {
                     ctx.beginPath();
                     let tValue =
                         this.renderConfig["convert y -log10"] == "true"
@@ -1292,6 +1373,40 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                     ctx.stroke();
                     ctx.closePath();
                 });
+
+                // Secondary-axis threshold lines (e.g. Combined support), in blue
+                if (
+                    this.hasSecondaryYAxis &&
+                    yStepRight != null &&
+                    minYRight != null
+                ) {
+                    this.secondaryThresholds.forEach((t) => {
+                        const tValue = Number(t);
+                        if (Number.isNaN(tValue)) {
+                            return;
+                        }
+                        const yFromMinYGuide = -minYRight + tValue;
+                        const guidelineYpos =
+                            canvasHeight -
+                            scoreBottomMargin -
+                            yFromMinYGuide * yStepRight;
+
+                        ctx.beginPath();
+                        ctx.setLineDash([20, 10]);
+                        ctx.moveTo(
+                            plotMargin.left - plotMargin.bump,
+                            guidelineYpos
+                        );
+                        ctx.lineTo(
+                            canvasWidth + plotMargin.bump - plotMargin.right,
+                            guidelineYpos
+                        );
+                        ctx.strokeStyle = "#007bff";
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.closePath();
+                    });
+                }
 
                 ctx.setLineDash([]); // Set annoying line dash back to normal
 
@@ -1415,47 +1530,38 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                                     
                                     // Calculate threshold check using primary field
                                     let passesThreshold = false;
-                                    if (field === this.primaryYAxisField || !this.hasMultipleYAxisFields) {
+                                    if (
+                                        (field === this.primaryYAxisField ||
+                                            !this.hasMultipleYAxisFields) &&
+                                        this.primaryFilterThreshold !== null &&
+                                        !Number.isNaN(this.primaryFilterThreshold)
+                                    ) {
                                         passesThreshold = this.greaterThan
-                                            ? p.rawPValue >= Number(this.renderConfig["thresholds"][0])
-                                            : p.rawPValue <= Number(this.renderConfig["thresholds"][0]);
+                                            ? p.rawPValue >= this.primaryFilterThreshold
+                                            : p.rawPValue <= this.primaryFilterThreshold;
                                     }
 
-                                    if (
+                                    // Beta triangles apply only to the primary series;
+                                    // secondary overlay (e.g. Combined support) keeps its legend shape.
+                                    const useBetaTriangle =
+                                        field === this.primaryYAxisField &&
                                         this.renderConfig["beta field"] != "null" &&
-                                        !!this.renderConfig["beta field"]
-                                    ) {
-                                        if (
-                                            !!p[this.renderConfig["beta field"]] &&
-                                            p[this.renderConfig["beta field"]] != 0
-                                        ) {
-                                            this.renderTriangle(
-                                                ctx,
-                                                xPos,
-                                                yPos,
-                                                fieldFillColor,
-                                                fieldStrokeColor,
-                                                Math.sign(
-                                                    p[
-                                                        this.renderConfig[
-                                                            "beta field"
-                                                        ]
-                                                    ]
-                                                )
-                                            );
-                                        } else {
-                                            // Render with shape based on field
-                                            this.renderShape(
-                                                ctx,
-                                                xPos,
-                                                yPos,
-                                                fieldFillColor,
-                                                fieldStrokeColor,
-                                                fieldShape
-                                            );
-                                        }
+                                        !!this.renderConfig["beta field"] &&
+                                        !!p[this.renderConfig["beta field"]] &&
+                                        p[this.renderConfig["beta field"]] != 0;
+
+                                    if (useBetaTriangle) {
+                                        this.renderTriangle(
+                                            ctx,
+                                            xPos,
+                                            yPos,
+                                            fieldFillColor,
+                                            fieldStrokeColor,
+                                            Math.sign(
+                                                p[this.renderConfig["beta field"]]
+                                            )
+                                        );
                                     } else {
-                                        // GENE PAGE PIGEAN PHEWAS - Render with shape based on field
                                         this.renderShape(
                                             ctx,
                                             xPos,
@@ -1513,11 +1619,15 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
                                             scoreBottomMargin -
                                             yFromMinY * yStep;
                                         
-                                        let passesThreshold = this.greaterThan
-                                            ? p.rawPValue >= Number(this.renderConfig["thresholds"][0])
-                                            : p.rawPValue <= Number(this.renderConfig["thresholds"][0]);
+                                        let passesThreshold =
+                                            this.primaryFilterThreshold !== null &&
+                                            !Number.isNaN(this.primaryFilterThreshold)
+                                                ? this.greaterThan
+                                                    ? p.rawPValue >= this.primaryFilterThreshold
+                                                    : p.rawPValue <= this.primaryFilterThreshold
+                                                : false;
 
-                                        ///add labels if p-value above 2.5e-6
+                                        ///add labels if p-value above threshold
                                         if (labelIndex == 0) {
                                             labelOrigin = xPos;
                                         }
@@ -1901,7 +2011,7 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
     margin-bottom: 3px;
 }
 .y-axis-fields-selector {
-    margin-bottom: 10px;
+    margin-bottom: 0;
     padding: 10px;
     background-color: #f5f5f5;
     border-radius: 4px;
@@ -1909,6 +2019,14 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
     flex-wrap: wrap;
     gap: 15px;
     align-items: center;
+}
+.download-images-setting.download-below-filter-strip {
+    position: relative;
+    top: auto;
+    right: auto;
+    display: flex;
+    justify-content: flex-end;
+    margin: 10px 5px;
 }
 .y-axis-field-checkbox {
     display: flex;
@@ -1938,6 +2056,30 @@ export default Vue.component("ResearchPigeanPhewasPlot", {
 }
 .threshold-filter-checkbox span {
     font-weight: 500;
+}
+.threshold-line-legend {
+    margin-left: 20px;
+    padding-left: 15px;
+    border-left: 1px solid #ddd;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+    color: #333;
+}
+.threshold-line-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.threshold-line-swatch {
+    display: inline-block;
+    width: 22px;
+    height: 0;
+    border-top: 3px dashed;
+    border-top-color: #FFAA00;
 }
 .phenotype-group-filter-inline {
     margin-left: 20px;
