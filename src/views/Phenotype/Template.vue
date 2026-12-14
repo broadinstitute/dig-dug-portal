@@ -228,6 +228,8 @@
                     :title="`Genetic factors underlying ${$store.state.phenotype.name}`"
                     :phenotypeMap="$store.state.bioPortal.phenotypeMap"
                     :pigeanFactorData="$store.state.pigeanFactor.data"
+                    :utilsBox="$parent.utilsBox"
+                    :plotColors="$parent.plotColors"
                 >
                 </pigean-factors>
                 <div class="card mdkp-card">
