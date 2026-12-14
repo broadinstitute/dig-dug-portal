@@ -27,7 +27,7 @@
               </span>
             </div>
             <div class="legend-item">
-              <span class="legend-label">Factor relevance:</span>
+              <span class="legend-label">Loading on factor:</span>
               <span class="legend-color factor-relevance"></span>
               <span class="legend-text">Darker = more relevant</span>
             </div>
@@ -422,10 +422,10 @@ export default Vue.component("pigean-factors-viz", {
       }
       
       // Calculate dimensions (swapped: genes on x-axis, factors on y-axis)
-      // Add 3 extra rows for Combined score, GWAS support, and Gene set support
-      // Add 1 extra column for factor relevance score in y-axis labels
+      // Add 3 extra rows for Combined support, Direct support, and Indirect support
+      // Relevance column disabled to match master
       const numSpecialRows = 3;
-      const relevanceColumnWidth = 20; // Fixed width for relevance score column in y-axis labels
+      const relevanceColumnWidth = 0; // we're no longer using this column
       const totalColumns = genes.length + geneSets.length;
       const cellWidth = Math.max(30, 300 / Math.max(totalColumns, 1)); // Dynamic width based on number of columns
       const cellHeight = 20;
@@ -470,70 +470,9 @@ export default Vue.component("pigean-factors-viz", {
       const labelsG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       labelsG.setAttribute('transform', `translate(${labelWidth - relevanceColumnWidth - 10},${labelMargin.top})`);
       
-      // Group for relevance column (cells and header)
-      const relevanceG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      relevanceG.setAttribute('transform', `translate(${labelWidth - relevanceColumnWidth},${labelMargin.top})`);
+      // Draw special row labels (Combined support, Direct support, Indirect support)
+      const specialRowLabels = ['Combined support', 'Direct support', 'Indirect support'];
       
-      // Draw relevance column header label (rotated 90 degrees)
-      // Position it further up and adjust for rotation to prevent cutoff
-      // When rotated -90 degrees, the text extends horizontally, so we need more vertical space
-      const relevanceHeaderText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      const relevanceHeaderX = 10;//relevanceColumnWidth / 2;
-      const relevanceHeaderY = -60; // Move further up to accommodate rotated text (text extends left when rotated -90)
-      relevanceHeaderText.setAttribute('x', relevanceHeaderX);
-      relevanceHeaderText.setAttribute('y', relevanceHeaderY);
-      relevanceHeaderText.setAttribute('text-anchor', 'middle');
-      relevanceHeaderText.setAttribute('alignment-baseline', 'middle');
-      relevanceHeaderText.setAttribute('class', 'heatmap-label');
-      relevanceHeaderText.setAttribute('font-size', '10px'); // Slightly smaller font to fit better
-      relevanceHeaderText.setAttribute('font-weight', '600');
-      relevanceHeaderText.setAttribute('font-family', 'Arial');
-      // Rotate -90 degrees around the center point
-      relevanceHeaderText.setAttribute('transform', `rotate(-90, ${relevanceHeaderX}, ${relevanceHeaderY})`);
-      relevanceHeaderText.textContent = 'Relevance to trait';
-      relevanceG.appendChild(relevanceHeaderText);
-      
-      // Draw special row labels (Combined score, GWAS support, Gene set support)
-      const specialRowLabels = ['Combined score', 'GWAS support', 'Gene set support'];
-      
-      // Draw relevance column cells for special rows (empty cells)
-      specialRowLabels.forEach((label, rowIndex) => {
-        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', 0);
-        rect.setAttribute('y', rowIndex * cellHeight);
-        rect.setAttribute('width', relevanceColumnWidth);
-        rect.setAttribute('height', cellHeight);
-        rect.setAttribute('fill', '#f5f5f5');
-        rect.setAttribute('stroke', '#fff');
-        rect.setAttribute('stroke-width', '1');
-        rect.setAttribute('class', 'heatmap-cell-bg');
-        relevanceG.appendChild(rect);
-      });
-      
-      // Draw relevance column cells for factor rows (color-coded)
-      factors.forEach((factor, factorIndex) => {
-        const relevanceScore = relevanceScores[factorIndex];
-        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', 0);
-        rect.setAttribute('y', (numSpecialRows + factorIndex) * cellHeight);
-        rect.setAttribute('width', relevanceColumnWidth);
-        rect.setAttribute('height', cellHeight);
-        
-        // Color code based on relevance score
-        if (relevanceScore !== null && relevanceScore !== undefined) {
-          const color = this.getColorByScore(relevanceScore);
-          rect.setAttribute('fill', color.background);
-          rect.setAttribute('stroke', color.border);
-          rect.setAttribute('stroke-width', '1');
-          rect.setAttribute('title', `Relevance to trait: ${relevanceScore.toFixed(2)}`);
-        } else {
-          rect.setAttribute('fill', '#f0f0f0');
-          rect.setAttribute('stroke', '#fff');
-          rect.setAttribute('stroke-width', '1');
-        }
-        rect.setAttribute('class', 'heatmap-cell-bg');
-        relevanceG.appendChild(rect);
-      });
       specialRowLabels.forEach((label, rowIndex) => {
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         text.setAttribute('x', 0);
@@ -660,7 +599,6 @@ export default Vue.component("pigean-factors-viz", {
       });
       
       labelsSvg.appendChild(labelsG);
-      labelsSvg.appendChild(relevanceG);
       labelsEl.appendChild(labelsSvg);
       
       // Create scrollable heatmap SVG (cells and x-axis labels)
@@ -1888,23 +1826,6 @@ export default Vue.component("pigean-factors-viz", {
 
 .heatmap-tabs {
   margin-top: 10px;
-}
-
-.heatmap-tabs ::v-deep .nav-tabs {
-  border-bottom: 2px solid #dee2e6;
-  margin-bottom: 20px;
-}
-
-.heatmap-tabs ::v-deep .nav-link {
-  color: #495057;
-  padding: 10px 20px;
-  font-weight: 500;
-}
-
-.heatmap-tabs ::v-deep .nav-link.active {
-  color: #007bff;
-  border-color: #dee2e6 #dee2e6 #fff;
-  font-weight: 600;
 }
 
 .heatmap-tabs ::v-deep .tab-content {
