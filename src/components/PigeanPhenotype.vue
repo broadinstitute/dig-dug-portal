@@ -131,7 +131,7 @@
                           style="margin-left: 5px;"
                           variant="outline-primary"
                           size="sm"
-                          class="view-more-btn"
+                          class="view-more-btn view-more-btn-compact"
                           @click="toggleDetails(row.item, 'locus')"
                       >
                           {{ isDetailsOpen(row.item, 'locus') ? "Hide" : "View evidence" }}
@@ -150,7 +150,7 @@
                           style="margin-left: 5px;"
                           variant="outline-primary"
                           size="sm"
-                          class="view-more-btn"
+                          class="view-more-btn view-more-btn-compact"
                           @click="toggleDetails(row.item, 'genesets')"
                       >
                           {{ isDetailsOpen(row.item, 'genesets') ? "Hide" : "View evidence" }}

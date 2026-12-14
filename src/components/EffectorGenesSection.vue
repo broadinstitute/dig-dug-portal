@@ -33,9 +33,9 @@
                         item['Page ID'] != 'undefined' &&
                         item['Page ID'] != undefined &&
                         item['Page ID'] != ''
-                            ? '<a class=\'btn btn-sm btn-primary view-genes\' target=\'_blank\'href=\'\\research.html?pageid=' +
+                            ? '<a class=\'btn btn-sm btn-outline-primary view-more-btn\' target=\'_blank\' href=\'/research.html?pageid=' +
                               item['Page ID'] +
-                              '\' style=\'color: #ffffff !important;\'>View genes</a>'
+                              '\'>View genes</a>'
                             : ''
                     "
                 ></div>

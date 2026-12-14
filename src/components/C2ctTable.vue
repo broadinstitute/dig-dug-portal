@@ -55,7 +55,10 @@
                 </template>
                 <template #cell(variantSifter)="r">
                     <a :href="exploreVariantSifter(r.item)">
-                        <button type="button" class="btn btn-secondary btn-sm">
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary btn-sm view-more-btn"
+                        >
                             Open
                         </button>
                     </a>

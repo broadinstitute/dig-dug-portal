@@ -1768,23 +1768,6 @@ export default Vue.component("pigean-factors-viz", {
   margin-top: 10px;
 }
 
-.heatmap-tabs ::v-deep .nav-tabs {
-  border-bottom: 2px solid #dee2e6;
-  margin-bottom: 20px;
-}
-
-.heatmap-tabs ::v-deep .nav-link {
-  color: #495057;
-  padding: 10px 20px;
-  font-weight: 500;
-}
-
-.heatmap-tabs ::v-deep .nav-link.active {
-  color: #007bff;
-  border-color: #dee2e6 #dee2e6 #fff;
-  font-weight: 600;
-}
-
 .heatmap-tabs ::v-deep .tab-content {
   padding: 0;
 }
