@@ -89,10 +89,10 @@
               <b-button
                 variant="outline-primary"
                 size="sm"
-                class="view-more-btn"
+                class="view-more-btn view-more-btn-compact"
                 @click="toggleSubtable(row, SUBTABLE_ACTIVE.GENESETS)"
               >
-                {{ row.detailsShowing && row.item.subtableActive === SUBTABLE_ACTIVE.GENESETS ? "Hide" : "View more" }}
+                {{ row.detailsShowing && row.item.subtableActive === SUBTABLE_ACTIVE.GENESETS ? "Hide" : "More gene sets" }}
               </b-button>
             </div>
           </template>
@@ -105,10 +105,10 @@
               <b-button
                 variant="outline-primary"
                 size="sm"
-                class="view-more-btn"
+                class="view-more-btn view-more-btn-compact"
                 @click="toggleSubtable(row, SUBTABLE_ACTIVE.GENES)"
               >
-                {{ row.detailsShowing && row.item.subtableActive === SUBTABLE_ACTIVE.GENES ? "Hide" : "View more" }}
+                {{ row.detailsShowing && row.item.subtableActive === SUBTABLE_ACTIVE.GENES ? "Hide" : "More genes" }}
               </b-button>
             </div>
           </template>
@@ -120,7 +120,7 @@
                 class="view-more-btn"
                 @click="toggleSubtable(row, SUBTABLE_ACTIVE.PHEWAS)"
               >
-                {{ row.detailsShowing && row.item.subtableActive === SUBTABLE_ACTIVE.PHEWAS ? "Hide" : "View more" }}
+                {{ row.detailsShowing && row.item.subtableActive === SUBTABLE_ACTIVE.PHEWAS ? "Hide" : "View plot" }}
               </b-button>
             </div>
           </template>
@@ -1065,5 +1065,10 @@ export default Vue.component("pigean-factors", {
 }
 .view-more-btn {
   white-space: nowrap;
+}
+.btn.btn-sm.view-more-btn-compact {
+  font-size: 13px;
+  padding: 0.1875rem 0.375rem;
+  line-height: 1.2;
 }
 </style>

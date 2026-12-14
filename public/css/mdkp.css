@@ -2495,3 +2495,16 @@ span.spacer-5 {
 .geneset-cvdi-search-box .vbt-autcomplete-list{
     width: 440px !important;
 }
+
+/* Shared outline action buttons (phenotype / gene PIGEAN tables) */
+.view-more-btn {
+    white-space: nowrap;
+}
+/* Beat Bootstrap .btn-sm specificity for compact actions */
+.btn.btn-sm.view-more-btn-compact,
+.view-more-btn-compact.btn.btn-sm {
+    font-size: 13px;
+    padding: 0.1875rem 0.375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
