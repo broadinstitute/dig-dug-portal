@@ -73,7 +73,7 @@
                 <b-icon id="ai-tooltip-icon" icon="info-circle"></b-icon>
             </div>
 
-            <div class="section">
+            <div class="section" v-if="false">
                 <div>
                     <div class="section-title">
                         {{ $parent.content.tools.title }}
