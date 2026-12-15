@@ -352,7 +352,7 @@
                             </span>
                             <b-tabs>
                                 <b-tab
-                                    title="Common variant associations"
+                                    title="MAGMA associations"
                                     @click="
                                         $parent.renderPhewas(
                                             'commonVariantPheWASPlot'

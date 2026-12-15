@@ -522,7 +522,7 @@
                 ></b-pagination>
             </div>
         </b-tab>
-        <b-tab title="Common variant associations">
+        <b-tab title="MAGMA associations">
             <h4 class="card-title tab-content-header">
                 Common variant gene-level associations for
                 {{ (gene || "").toUpperCase() }}
