@@ -46,9 +46,14 @@ const base = load('src/views/PbGene/pageModel.js', {
 });
 const options = load('src/views/PbGene2/Template.vue', {
     '@/components/pb/PortalGuide.vue': {},
+    '@/components/pb/AssociationPlot.vue': {},
     '../PbGene/pageModel': base,
     '../PbGene/hpoContextSearch': { hpoLabel: id => id, resolveHpoTerms: input => input.match(/HP:\d{7}/g) || [] },
     './associationRows': require('../src/views/PbGene2/associationRows'),
+    './associationPlotRows': load('src/views/PbGene2/associationPlotRows.js', {
+        '../PbVariant/hpoTree.generated.json': require('../src/views/PbVariant/hpoTree.generated.json'),
+        '../PbVariant/hpoHierarchy': require('../src/views/PbVariant/hpoHierarchy'),
+    }),
     './profileAssociationQc': require('../src/views/PbGene2/profileAssociationQc'),
     './AssociationFilter': {},
     './variantFacets': require('../src/views/PbGene2/variantFacets'),

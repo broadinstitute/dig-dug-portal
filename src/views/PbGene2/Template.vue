@@ -66,6 +66,10 @@
                     </section>
                     <section class="pg2-card pg2-associations" aria-labelledby="pg2-associations-title">
                         <div class="pg2-section-heading"><div class="pg2-association-title"><h2 id="pg2-associations-title">Single-phenotype associations <help-tooltip label="Single-phenotype associations" :text="help.precomputedMethods" /></h2><span>Precomputed · CRDC</span></div></div>
+                        <association-plot v-if="genePhenotypeAssociations.length"
+                            :title="'Phenotype associations for ' + geneInfo.symbol" axis-label="HPO category" point-label="phenotypes"
+                            :groups="associationPlotData.groups" :rows="associationPlotData.rows" angled-labels
+                            note="Categories follow the portal’s HPO hierarchy." />
                         <div class="pg2-association-controls"><label for="pg2-association-search">Find a phenotype</label><input id="pg2-association-search" v-model="associationSearch" type="search" placeholder="Search phenotype names or HPO IDs" aria-label="Find a precomputed phenotype" /></div>
                         <div class="pg2-table-scroll">
                             <table class="pg2-table pg2-association-table">
@@ -276,6 +280,8 @@ import ContextPanel from "./ContextPanel";
 import VariantOverview from "./VariantOverview";
 import HelpTooltip from "./HelpTooltip";
 import AssociationFilter from './AssociationFilter';
+import AssociationPlot from '@/components/pb/AssociationPlot.vue';
+import { phenotypePlotData } from './associationPlotRows';
 import { carrierScoreMixin } from "./carrierScores";
 import { filteredCarrierDemographicsMixin } from "./filteredCarrierDemographics";
 import help from './evidenceHelp';
@@ -292,7 +298,7 @@ import "./style.css";
 export default {
     name: "PbGene2Template",
     mixins: [carrierScoreMixin, filteredCarrierDemographicsMixin, variantHpoCountsMixin, carrierTableMixin, carrierHpoTotalsMixin],
-    components: { SummaryPager, PortalGuide, GeneIdentity, Demographics, ContextPanel, VariantOverview, HelpTooltip, InfoRail, VariantAnnotation, AssociationFilter },
+    components: { SummaryPager, PortalGuide, GeneIdentity, Demographics, ContextPanel, VariantOverview, HelpTooltip, InfoRail, VariantAnnotation, AssociationFilter, AssociationPlot },
     data() {
         return {
             ...createPbGeneState(), geneVariantQuality: 'dp20_af001', help, annotationSources: VARIANT_ANNOTATION_SOURCES, infoRailReserved: false, clinvarFilterDraft: [], associationSearch: '', associationPage: 1, associationSortKey: '', associationSortDirection: 'asc', pinnedAssociations: [], pinnedVariantIds: [], variantIdentifierIds: null, appliedVariantQuery: '', variantFilters: { clinvar: [], consequence: [], annotations: [], predictionCoverage: [], loftee: false }, contextRunMeta: {}, currentContextRunId: '', rerunningContextRunId: '', appliedContext: null, receivedContextReference: null,
@@ -333,6 +339,7 @@ export default {
         variantSortOptions() { return ['variantScore:desc', 'carriers:desc', 'hpoCarriers:desc', 'matchScore:desc', 'effectScore:desc', 'pValue:asc', 'variant:asc', 'variant:desc']; },
         variantSortLabel() { return `${{ variant: 'Variant', carriers: 'Variant carriers', hpoCarriers: 'Carriers with ≥1 profile HPO', consequence: 'Consequence', clinvar: 'ClinVar', variantScore: 'In Silico Predictors', matchScore: 'Mean carrier rPheRS Z', effectScore: 'Variant β', pValue: 'P' }[this.variantSortKey] || this.variantSortKey} ${this.variantSortDir === 'asc' ? '↑' : '↓'}`; },
         variantEvidencePages() { return pageNumbers(this.variantPage, this.variantPageCount); },
+        associationPlotData() { return phenotypePlotData(this.genePhenotypeAssociations, this.phenotypeUrl); },
         associationColumns() {
             return [
                 { key: 'beta', label: 'β', help: help.precomputedBeta + ' ' + help.precomputedCI },

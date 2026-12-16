@@ -1,6 +1,6 @@
 <template>
     <section class="pg2-expanded-section pg2-annotation" aria-label="Variant annotation">
-        <div class="pg2-expanded-heading"><h3>Variant annotation <help-tooltip label="Variant annotation" :text="sources.annotation.text" :links="sources.annotation.links" /><a class="pg2-variant-page-arrow" :href="variantUrl" aria-label="Open this variant in Variant page" title="Open Variant page"><b-icon-arrow-up-right aria-hidden="true" /></a></h3><help-tooltip v-if="warning" class="pg2-annotation-warning" label="Allele frequency review" :text="warning" /></div>
+        <div class="pg2-expanded-heading"><h3>Variant annotation <help-tooltip label="Variant annotation" :text="sources.annotation.text" :links="sources.annotation.links" /><a class="pg2-variant-page-link" :href="variantUrl">Variant page <b-icon-arrow-up-right aria-hidden="true" /></a></h3><help-tooltip v-if="warning" class="pg2-annotation-warning" label="Allele frequency review" :text="warning" /></div>
         <div class="pg2-annotation-columns">
             <dl v-for="(column,index) in columns" :key="index" class="pg2-annotation-list">
                 <div v-for="item in column" :key="item.label" class="pg2-annotation-row" :class="{ 'pg2-annotation-group-start': item.groupStart }">

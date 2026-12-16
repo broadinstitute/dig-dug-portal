@@ -152,13 +152,13 @@
 .pbs-gene-band .pbs-rest { background: #718198; color: #fff; }
 .pbs-precomputed { color: #865500; background: #fff2d9; border-radius: 18px; padding: 4px 12px; font-size: 19px; }
 .pbs-results .pbs-table.pbs-genes { min-width: 1050px; }
-.pbs-genes th:first-child { width: 12%; }
-.pbs-genes th:nth-child(2) { width: 10%; }
-.pbs-genes th:nth-child(3), .pbs-genes th:nth-child(7) { width: 14%; }
-.pbs-genes th:nth-child(4), .pbs-genes th:nth-child(5) { width: 11%; }
+.pbs-genes th:nth-child(2) { width: 12%; }
+.pbs-genes th:nth-child(3) { width: 10%; }
+.pbs-genes th:nth-child(4), .pbs-genes th:nth-child(8) { width: 14%; }
+.pbs-genes th:nth-child(5), .pbs-genes th:nth-child(6) { width: 11%; }
 .pbs-genes th.pbs-gene-carriers { width: 16%; }
 .pbs-genes th.pbs-gene-grade { width: 12%; }
-.pbs-results .pbs-genes td:nth-child(n+2):nth-child(-n+5) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pbs-results .pbs-genes td:nth-child(n+3):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbs-results .pbs-genes .pbs-gene-carriers { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbs-results .pbs-genes .pbs-carrier-order { margin-top: 2px; font-size: 16px; }
 .pbs-results .pbs-genes .pbs-carrier-order button { color: inherit; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }

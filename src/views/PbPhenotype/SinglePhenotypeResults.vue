@@ -93,10 +93,15 @@
 
         <section v-if="!multiple" v-show="(!error || ready) && (!ready || total > 0)" class="pbp-card" aria-labelledby="pbs-genes-title">
             <div class="pbp-rowhead"><h2 id="pbs-genes-title">Single-gene burden results for {{ name(hpo) }} <result-info label="single-gene burden methods" :text="burdenHelp" /></h2><span class="pbs-muted">Precomputed · {{ number(deliveredGenes.length) }} genes at P &lt; 0.05</span></div>
+            <association-plot v-if="!geneLoading && !geneError && deliveredGenes.length"
+                :title="'Phenotype association: ' + name(hpo)" axis-label="Chromosome" point-label="genes"
+                :groups="genePlot.groups" :rows="genePlot.rows" :pinned-ids="pinned.genes"
+                note="Gene positions are midpoints of the GRCh38 exon span. The ? band contains genes with unavailable chromosome assignments." />
             <div class="pbs-gene-controls"><span>{{ hpo }} · all-gene analysis</span><label>Show <select v-model="geneFilter" aria-label="Gene significance filter"><option value="p">P &lt; 0.05</option><option value="q">q &lt; 0.05</option></select></label></div>
 
             <p v-if="geneLoading" role="status" class="pbs-muted">Loading precomputed results…</p><p v-if="geneError" role="alert">{{ geneError }} <button type="button" class="pbp-btn" @click="$emit('retry-genes')">Retry</button></p>
             <div class="pbs-table-wrap"><table class="pbs-table pbs-genes"><thead><tr>
+                <th scope="col" class="pbs-pin-column"><b-icon-pin-angle aria-label="Pin gene"/></th>
                 <th><button class="pbp-sort" @click="sortBy('genes', 'gene')">Gene {{ indicator('genes', 'gene') }}</button></th>
                 <th><span class="pbs-heading-help"><button class="pbp-sort" @click="sortBy('genes', 'beta')">β {{ indicator('genes', 'beta') }}</button><result-info label="beta and GRS" :text="betaHelp" /></span></th>
                 <th><span class="pbs-heading-help"><button class="pbp-sort" @click="sortBy('genes', 'ci')">95% CI {{ indicator('genes', 'ci') }}</button><result-info label="95% confidence interval" :text="ciHelp" /></span></th>
@@ -128,8 +133,18 @@
                     </div>
                 </th>
             </tr></thead><tbody>
-                <tr v-for="row in visibleGenes" :key="row.gene">
-                    <td><a :href="`/pb_gene2.html?query=${encodeURIComponent(row.gene)}`"><b>{{ row.gene }}</b></a></td>
+                <tr v-if="geneGroups.pinned.length" class="pbs-pinned-heading"><td colspan="9">Pinned genes · {{ geneGroups.pinned.length }}</td></tr>
+                <template v-for="row in geneGroups.display">
+                <tr v-if="geneGroups.pinned.length && row.gene === geneGroups.page[0]?.gene" :key="row.gene + '-page-heading'" class="pbs-page-heading"><td colspan="9">Current page results</td></tr>
+                <tr :key="row.gene" :class="{ 'pbs-pinned-row': isPinned('genes', row.gene) }">
+                    <td class="pbs-pin-column"><button type="button" class="pbs-pin"
+                        :aria-label="(isPinned('genes', row.gene) ? 'Unpin gene ' : 'Pin gene ') + row.gene"
+                        :aria-pressed="String(isPinned('genes', row.gene))"
+                        v-result-tooltip="'Keep this gene visible across pages and filters'"
+                        @click="togglePin('genes', row.gene)">
+                        <b-icon-pin-angle-fill v-if="isPinned('genes', row.gene)" aria-hidden="true"/><b-icon-pin-angle v-else aria-hidden="true"/>
+                    </button></td>
+                    <td><a :href="geneResultUrl(row.gene)"><b>{{ row.gene }}</b></a></td>
                     <td>{{ coefficient(row.association.betaPer0_1Grs) }}</td>
                     <td>{{ interval(row.association) }}</td>
                     <td>{{ statistic(row.association.pValue) }}</td>
@@ -141,8 +156,9 @@
                         <span v-else class="pbs-muted" title="Support grade unavailable">—</span>
                     </td>
                 </tr>
-                <tr v-if="!geneLoading && !geneError && !filteredGenes.length"><td colspan="8">No precomputed associations match the selected filters.</td></tr>
-            </tbody></table></div><result-pagination :page="pages.genes" :total="filteredGenes.length" :size="5" label="genes" @change="pages.genes = $event"/>
+                </template>
+                <tr v-if="!geneLoading && !geneError && !geneGroups.display.length"><td colspan="9">No precomputed associations match the selected filters.</td></tr>
+            </tbody></table></div><result-pagination :page="pages.genes" :total="geneGroups.unpinned.length" :size="5" :label="geneGroups.pinned.length ? 'unpinned genes' : 'genes'" @change="pages.genes = $event"/>
             <small v-if="analysisN" class="pbs-carrier-coverage">Analysis N: {{ analysisN }}<template v-if="burdenCarriers.nCases != null"> · {{ number(burdenCarriers.nCases) }} with this HPO</template> · original single-gene burden-analysis cohort</small>
         </section>
 
@@ -191,11 +207,13 @@ import QueryMatchMarkers from './QueryMatchMarkers.vue';
 import ProjectPhenotypeTree from './ProjectPhenotypeTree.vue';
 import { burdenCarrierCounts } from './singleBurdenCarriers';
 import AssociationFilter from '../PbGene2/AssociationFilter.vue';
+import AssociationPlot from '@/components/pb/AssociationPlot.vue';
+import { genePlotData, geneResultUrl } from './associationPlotRows';
 import { associationSupport, associationSupportOptions, associationSupportRules } from '../PbGene2/associationRows';
 export default {
     name: 'SinglePhenotypeResults',
     directives: { resultTooltip },
-    components: { ResultInfo, DiseaseRankDetails, ProjectTableFilter, ResultPagination, RefineButton, ProjectPhenotypeTree, QueryMatchMarkers, AssociationFilter },
+    components: { ResultInfo, DiseaseRankDetails, ProjectTableFilter, ResultPagination, RefineButton, ProjectPhenotypeTree, QueryMatchMarkers, AssociationFilter, AssociationPlot },
     props: {
         profileIds: { type: Array, default: () => [] }, matchMode: String, minimum: Number, termStyle: Function, multiGeneResult: Object, multiGeneLoading: Boolean, multiGeneError: String,
         hpo: String, terms: Object, samples: Array, cohortCount: Number, counts: Object,
@@ -205,7 +223,7 @@ export default {
     data() { return ({
         pages: { combinations: 1, profileGenes: 1, projects: 1, terms: 1, samples: 1, genes: 1, diseases: 1, separators: 1 },
         sort: { diseases: { key: 'rank', dir: 'asc' }, separators: { key: 'gain', dir: 'desc' }, profileGenes: { key: 'p', dir: 'asc' }, terms: { key: 'count', dir: 'desc' }, projects: { key: 'total', dir: 'desc' }, samples: { key: this.profileIds.length > 1 ? 'z' : 'project', dir: this.profileIds.length > 1 ? 'desc' : 'asc' }, genes: { key: 'p', dir: 'asc' } },
-        expandedDisease: '', cohortPhenotypeView: 'table', cohortCategoryFilter: null, sampleProjectFilter: null, samplePhenotypeFilter: null, expanded: '', pinned: { projects: [], samples: [] }, geneFilter: 'p', geneSupportSelection: null,
+        expandedDisease: '', cohortPhenotypeView: 'table', cohortCategoryFilter: null, sampleProjectFilter: null, samplePhenotypeFilter: null, expanded: '', pinned: { projects: [], samples: [], genes: [] }, geneFilter: 'p', geneSupportSelection: null,
     }); },
     computed: {
         activeIds() { return this.profileIds.length ? this.profileIds : [this.hpo]; },
@@ -274,16 +292,25 @@ export default {
         pinnedProjects() { return this.projectGroups.pinned; }, unpinnedProjects() { return this.projectGroups.unpinned; }, currentProjects() { return this.projectGroups.page; }, displayProjects() { return this.projectGroups.display; },
         sampleGroups() { return splitPinnedRows(this.sortedSamples, this.pinned.samples, row => row.id, this.pages.samples, 5); },
         pinnedSamples() { return this.sampleGroups.pinned; }, unpinnedSamples() { return this.sampleGroups.unpinned; }, currentSamples() { return this.sampleGroups.page; }, displaySamples() { return this.sampleGroups.display; },
-        deliveredGenes() { return this.geneRows.filter(row => row.association?.pValue != null && row.association.pValue < 0.05); },
+        deliveredGenes() {
+            return this.geneRows.filter(({ association }) => {
+                const p = association?.pValue;
+                return Number.isFinite(p) && p >= 0 && p < 0.05;
+            });
+        },
+        genePlot() { return genePlotData(this.deliveredGenes); },
         geneSupportOptions() { return [...associationSupportOptions, '—']; },
         filteredGenes() {
-            const rows = this.geneFilter === 'q'
-                ? this.deliveredGenes.filter(row => row.association.qValue != null && row.association.qValue < 0.05)
-                : this.deliveredGenes;
-            // The HPO-keyed release projects q_by_hpo into qValue for this table.
-            return rows
-                .map(row => ({ ...row, supportGrade: associationSupport(row.association) }))
-                .filter(row => this.geneSupportSelection === null || this.geneSupportSelection.includes(row.supportGrade ?? '—'));
+            const pinned = new Set(this.pinned.genes);
+            return this.deliveredGenes.flatMap(row => {
+                const association = row.association;
+                const supportGrade = associationSupport(association);
+                const result = { ...row, supportGrade };
+                if (pinned.has(row.gene)) return [result];
+                if (this.geneFilter === 'q' && !(association.qValue != null && association.qValue < 0.05 && association.pValue < 0.05)) return [];
+                if (this.geneSupportSelection !== null && !this.geneSupportSelection.includes(supportGrade ?? '—')) return [];
+                return [result];
+            });
         },
         analysisN() { return [...new Set(this.deliveredGenes.map(row => row.association.nSamples).filter(Boolean))].map(this.number).join('–'); },
         burdenCarriers() { return burdenCarrierCounts(this.hpo, this.deliveredGenes, this.geneRelease?.carrierCoverage?.sampleMembership); },
@@ -298,7 +325,7 @@ export default {
             allCarriers: row => this.carrierValue(row.gene, false),
             disease: row => row.diseases.map(item => item.name).join('; '),
         }); },
-        visibleGenes() { return this.page('genes', this.sortedGenes, 5); },
+        geneGroups() { return splitPinnedRows(this.sortedGenes, this.pinned.genes, row => row.gene, this.pages.genes); },
         carrierByGene() { return new Map(this.geneRows.filter(row => row.association).map(row => [row.gene, row.association])); },
         sortedDiseases() { return sortTableRows(this.diseases, this.sort.diseases, { rank: row => row.rank, name: row => row.name, matched: row => this.multiple ? row.matchedIds.length : FREQUENCIES.find(item => item[0] === row.frequency)?.[2] ?? null, genes: row => row.genes.length ? row.genes.map(gene => gene[0]).sort().join(', ') : null }); },
         sortedSeparators() { return sortTableRows(this.separators, this.sort.separators, { name: row => this.name(row.id), count: row => row.count, gain: row => row.gain, samples: row => this.separatorSampleCount(row.id), exclude: row => this.separatorSampleCount(row.id) == null ? null : this.total - this.separatorSampleCount(row.id) }); },
@@ -307,6 +334,7 @@ export default {
     },
     watch: { queryKey() { this.samplePhenotypeFilter = null; this.expandedDisease = ''; }, samplePhenotypeFilter() { this.pages.samples = 1; }, sampleProjectFilter() { this.pages.samples = 1; }, samples() { this.pages.samples = 1; this.pages.projects = 1; this.pages.terms = 1; this.pages.combinations = 1; }, multiGeneResult() { this.pages.profileGenes = 1; }, geneFilter() { this.pages.genes = 1; }, geneSupportSelection() { this.pages.genes = 1; }, source() { this.pages.diseases = 1; this.pages.separators = 1; this.expandedDisease = ''; } },
     methods: {
+        geneResultUrl,
         separatorSampleCount(id) { return this.ready && this.counts && Object.prototype.hasOwnProperty.call(this.counts, id) ? this.termCounts[id] || 0 : null; },
         searchableHpo(id) { return Number.isInteger(this.counts?.[id]) && this.counts[id] >= 1; },
         queryColor(id) { return this.termStyle ? this.termStyle(id)['--tseg'] : ['#E69F00','#56B4E9','#009E73'][this.activeIds.indexOf(id) % 3]; },
@@ -314,6 +342,10 @@ export default {
         isPinned(table, id) { return this.pinned[table].includes(id); },
         togglePin(table, id) {
             this.$set(this.pinned, table, this.isPinned(table, id) ? this.pinned[table].filter(value => value !== id) : [...this.pinned[table], id]);
+            if (table === 'genes') {
+                this.pages.genes = Math.min(this.pages.genes, Math.max(1, Math.ceil(this.geneGroups.unpinned.length / 5)));
+                return;
+            }
             const total = table === 'samples' ? this.filteredSamples.length : this.projects.length;
             const pinnedCount = table === 'samples' ? this.filteredSamples.filter(row => this.pinned.samples.includes(row.id)).length : this.pinned.projects.length;
             this.pages[table] = Math.min(this.pages[table], Math.max(1, Math.ceil((total - pinnedCount) / 5)));

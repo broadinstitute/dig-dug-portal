@@ -74,6 +74,7 @@ const dependencies = {
     ...singleModel, ...await import(modelUrl), describeMatchingRule: matchingRule.describeMatchingRule,
     ...require('../src/views/PbGene2/associationRows.js'),
     ResultInfo: {}, DiseaseRankDetails: {}, ResultPagination: {}, resultTooltip: {}, ProjectTableFilter: {}, RefineButton: {}, QueryMatchMarkers: {}, ProjectPhenotypeTree: {}, CohortPhenotypeTree: {}, AssociationFilter: {},
+    AssociationPlot: {}, geneResultUrl: gene => '/pb_gene2.html?query=' + encodeURIComponent(gene),
     burdenCarrierCounts: require('../src/views/PbPhenotype/singleBurdenCarriers.js').burdenCarrierCounts,
 };
 const resultComponent = new Function(...Object.keys(dependencies), resultSource.replace(/^import .*;$/gm, '').replace('export default', 'return'))(...Object.values(dependencies));

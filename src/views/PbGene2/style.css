@@ -505,8 +505,27 @@ html.pb-gene2-default-scale:not(.pb-prototype-scale) { zoom: 1; }
 .pg2-page .pg2-expanded-heading h3 { margin: 0; font-size: 23px; line-height: 1.5; font-weight: 600; color: #17233d; }
 .pg2-expanded-count { color: #4e5e73; font-size: 20px; font-weight: 400; }
 .pg2-expanded-heading .pg2-help { margin-left: 4px; }
-.pg2-variant-page-arrow { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: 8px; vertical-align: middle; color: #0b66d8; }
-.pg2-variant-page-arrow svg { width: 22px; height: 22px; }
+.pg2-page a.pg2-variant-page-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .4em;
+    min-height: 32px;
+    margin-left: .5em;
+    padding: 3px 10px;
+    border: 1px solid #a5c4ec;
+    border-radius: 999px;
+    background: #edf5ff;
+    color: #14549c;
+    font-size: .875rem;
+    font-weight: 650;
+    line-height: 1.15;
+    text-decoration: none;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.pg2-page a.pg2-variant-page-link:hover { background: #dbeaff; color: #103e72; text-decoration: underline; }
+.pg2-page a.pg2-variant-page-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pg2-variant-page-link svg { width: 1em; height: 1em; }
 .pg2-page .pg2-annotation-warning { color: #a85a14; }
 .pg2-annotation-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 36px; }
 .pg2-annotation-list { margin: 0; min-width: 0; }

@@ -26,7 +26,7 @@ module.exports = {
     hpoCarriers: 'Number of variant carriers with at least one of the selected HPO IDs recorded. Each carrier is counted once. A ≥ before the count indicates that some carriers lack HPO metadata. This reference count is independent of the All/Affected regression setting.',
     variantP: 'Unadjusted two-sided regression p-value for the carrier-versus-noncarrier effect. No multiple-testing correction is applied to this column.',
     pathogenicity: 'Pathogenicity score used for GRS: 1 for LoFTEE high-confidence loss of function; otherwise the available AlphaMissense score. REVEL is reference-only and is excluded from this score.',
-    annotation: 'Annotations for the selected variant, using the supplied HGVS, ClinVar, allele-frequency and in silico prediction fields. A dash means the value was not supplied. The blue diagonal arrow opens this variant in Variant page.',
+    annotation: 'Annotations for the selected variant, using the supplied HGVS, ClinVar, allele-frequency and in silico prediction fields. A dash means the value was not supplied. The Variant page link opens this variant.',
     clinvarAnnotation: 'ClinVar classification supplied for this variant. The link opens its reference record when one is available.',
     crdcAF: 'Alternate-allele frequency in CRDC (ALT allele count / called allele number). This differs from the proportion of people who carry the variant.',
     carrierFrequency: 'Proportion of observed people carrying this variant, as supplied by the source. This is a carrier frequency, not ALT allele frequency.',
