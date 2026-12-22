@@ -78,7 +78,10 @@ import Vue from "vue";
 import { BootstrapVue } from "bootstrap-vue";
 import "bootstrap/dist/css/bootstrap.css";
 import "bootstrap-vue/dist/bootstrap-vue.css";
-import * as plotly from "plotly.js-dist";
+// Plotly is ~10 MB unminified: load it on demand so it stays out of chunk-vendors,
+// which every portal page downloads.
+const loadPlotly = () =>
+    import(/* webpackChunkName: "plotly" */ "plotly.js-dist").then((m) => m.default || m);
 import tissue_assays from "../data/tissue_assays.json";
 
 const D = tissue_assays;
@@ -312,7 +315,8 @@ export default Vue.component("tissue-explorer", {
                 `<b>Model:</b> ${esc(d.model_raw)}<br><b>Scalability:</b> ${d.sc}/5 · <b>Translational:</b> ${d.tr}/5` +
                 (details ? `<br><span style="font-size:11px">${esc(details)}</span>` : "") + `<extra></extra>`;
         },
-        renderScatter() {
+        async renderScatter() {
+            const plotly = await loadPlotly();
             const act = this.activeAssays();
             const groups = {};
             D.assays.forEach((d, i) => { const k = d.cat + "|" + d.model; (groups[k] = groups[k] || {cat: d.cat, model: d.model, idx: []}).idx.push(i); });
