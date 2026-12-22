@@ -186,7 +186,10 @@ import Vue from "vue";
 import { BootstrapVue } from "bootstrap-vue";
 import "bootstrap/dist/css/bootstrap.css";
 import "bootstrap-vue/dist/bootstrap-vue.css";
-import * as plotly from "plotly.js-dist";
+// Plotly is ~10 MB unminified: load it on demand so it stays out of chunk-vendors,
+// which every portal page downloads.
+const loadPlotly = () =>
+    import(/* webpackChunkName: "plotly" */ "plotly.js-dist").then((m) => m.default || m);
 
 Vue.use(BootstrapVue);
 
@@ -237,7 +240,8 @@ export default Vue.component("interactive-kp", {
           (details ? `<br><span style="font-size:11px">${details}</span>` : "")+
           `<extra></extra>`;
       },
-      buildScatter() {
+      async buildScatter() {
+        const plotly = await loadPlotly();
         const groups = {};
         ASSAYS.forEach((d,i) => {
           const k=d.cat+"|"+d.model;
@@ -292,7 +296,8 @@ export default Vue.component("interactive-kp", {
         btn.classList.add("active");
         this.buildMatrix();
       },
-      buildMatrix(){
+      async buildMatrix(){
+        const plotly = await loadPlotly();
         const catIdx = c => CAT_ORDER.findIndex(o=>o.code===c);
         let rows = this.mFilter==="all" ? [...ASSAYS] : ASSAYS.filter(d => d.cat===this.mFilter);
 
